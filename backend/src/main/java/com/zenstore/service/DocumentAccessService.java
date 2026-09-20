@@ -1,8 +1,12 @@
 package com.zenstore.service;
 
 import com.zenstore.common.ApiException;
-import com.zenstore.enums.DocumentAction;
+import com.zenstore.dto.DocumentAccess;
 import com.zenstore.entity.Document;
+import com.zenstore.entity.DocumentPermission;
+import com.zenstore.enums.DocumentAction;
+import com.zenstore.enums.DocumentRole;
+import com.zenstore.repository.DocumentPermissionRepository;
 import com.zenstore.repository.DocumentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,29 +16,36 @@ import java.util.UUID;
 /**
  * THE authorization check for documents. Every endpoint that touches a document must load it
  * through requireAccess(), so a permission rule can never be forgotten on one route.
- * Phase 3 adds the document_permissions lookup in exactly one place below.
+ *
+ * Outcomes:
+ *  - no access at all, or no such document -> 404 (indistinguishable, so IDs cannot be probed)
+ *  - some access, but not enough for the action -> 403
  */
 @Service
 public class DocumentAccessService {
 
     private final DocumentRepository documentRepository;
+    private final DocumentPermissionRepository permissionRepository;
 
-    public DocumentAccessService(DocumentRepository documentRepository) {
+    public DocumentAccessService(DocumentRepository documentRepository,
+                                 DocumentPermissionRepository permissionRepository) {
         this.documentRepository = documentRepository;
+        this.permissionRepository = permissionRepository;
     }
 
-    public Document requireAccess(UUID documentId, UUID userId, DocumentAction action) {
+    public DocumentAccess requireAccess(UUID documentId, UUID userId, DocumentAction action) {
         Document doc = documentRepository.findById(documentId).orElseThrow(DocumentAccessService::notFound);
 
-        if (doc.getOwnerId().equals(userId)) {
-            return doc; // owners can do everything
+        DocumentRole role = doc.getOwnerId().equals(userId)
+                ? DocumentRole.OWNER
+                : permissionRepository.findByDocumentIdAndUserId(documentId, userId)
+                .map(DocumentPermission::getRole)
+                .orElseThrow(DocumentAccessService::notFound);
+
+        if (!role.allows(action)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "You do not have permission to do this");
         }
-
-        // Phase 3: look up a row in document_permissions for (documentId, userId) and compare its
-        // role (VIEWER/EDITOR) against `action`. Return 403 if the user has some access but not enough.
-
-        // No access: respond exactly as if the document did not exist, so IDs cannot be probed.
-        throw notFound();
+        return new DocumentAccess(doc, role);
     }
 
     private static ApiException notFound() {
