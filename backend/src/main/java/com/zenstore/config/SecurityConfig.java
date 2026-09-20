@@ -60,6 +60,7 @@ public class SecurityConfig {
         cfg.setAllowedOrigins(allowedOrigins);
         cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cfg.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cfg.setExposedHeaders(List.of("Content-Disposition")); // lets the frontend read the file name
         cfg.setAllowCredentials(true); // needed for the refresh-token cookie
         cfg.setMaxAge(3600L);
 

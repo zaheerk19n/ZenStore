@@ -1,6 +1,8 @@
 spring:
   application:
     name: zenstore
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/zenstore}
     username: ${DB_USER:zenstore}
@@ -10,6 +12,10 @@ spring:
     hibernate:
       ddl-auto: update   # dev only; switch to Flyway migrations before production
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB      # Cloudinary's free plan also caps individual file size
+      max-request-size: 11MB
 
 server:
   port: 8080
@@ -25,3 +31,7 @@ app:
   cookie:
     secure: ${COOKIE_SECURE:false}       # true in production (HTTPS)
     same-site: ${COOKIE_SAMESITE:Lax}    # use None + secure=true if frontend and API are on different sites
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
