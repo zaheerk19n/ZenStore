@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: zenstore
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/zenstore}
+    username: ${DB_USER:zenstore}
+    password: ${DB_PASSWORD:zaheer}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update   # dev only; switch to Flyway migrations before production
+    open-in-view: false
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    # Base64-encoded, at least 32 bytes. DEV DEFAULT ONLY - override JWT_SECRET in any real environment.
+    secret: ${JWT_SECRET:w4FK2w7VjV6jFpLbqiewP6mZqMVNERjEPHRWYPpzRtc=}
+    access-token-minutes: 15
+    refresh-token-days: 7
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  cookie:
+    secure: ${COOKIE_SECURE:false}       # true in production (HTTPS)
+    same-site: ${COOKIE_SAMESITE:Lax}    # use None + secure=true if frontend and API are on different sites

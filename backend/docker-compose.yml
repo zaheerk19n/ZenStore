@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: zenstore-db
+    environment:
+      POSTGRES_DB: zenstore
+      POSTGRES_USER: zenstore
+      POSTGRES_PASSWORD: zenstore
+    ports:
+      - "5432:5432"
+    volumes:
+      - zenstore-pgdata:/var/lib/postgresql/data
+
+volumes:
+  zenstore-pgdata:
