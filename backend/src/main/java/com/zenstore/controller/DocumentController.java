@@ -2,11 +2,11 @@ package com.zenstore.controller;
 
 import com.zenstore.common.PageResponse;
 import com.zenstore.document.FileTypePolicy;
+import com.zenstore.dto.AuthUser;
 import com.zenstore.dto.DocumentResponse;
 import com.zenstore.dto.DownloadResult;
 import com.zenstore.dto.RenameRequest;
 import com.zenstore.entity.Document;
-import com.zenstore.security.AuthUser;
 import com.zenstore.service.DocumentService;
 import jakarta.validation.Valid;
 import org.springframework.core.io.InputStreamResource;
@@ -65,6 +65,13 @@ public class DocumentController {
                                            @PathVariable UUID id,
                                            @RequestParam("file") MultipartFile file) {
         return documentService.replaceContent(user.id(), id, file);
+    }
+
+    /** Re-queues AI categorization. Returns 202: the result appears later on the document. */
+    @PostMapping("/{id}/reprocess")
+    public ResponseEntity<DocumentResponse> reprocess(@AuthenticationPrincipal AuthUser user,
+                                                      @PathVariable UUID id) {
+        return ResponseEntity.accepted().body(documentService.reprocess(user.id(), id));
     }
 
     @DeleteMapping("/{id}")
