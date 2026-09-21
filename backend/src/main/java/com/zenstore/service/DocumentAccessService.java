@@ -14,12 +14,14 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * THE authorization check for documents. Every endpoint that touches a document must load it
- * through requireAccess(), so a permission rule can never be forgotten on one route.
+ * Central authorization check for documents.
+ *
+ * Every endpoint that accesses a document should use requireAccess()
+ * so that document-level permission rules are applied consistently.
  *
  * Outcomes:
- *  - no access at all, or no such document -> 404 (indistinguishable, so IDs cannot be probed)
- *  - some access, but not enough for the action -> 403
+ * - Document does not exist or user has no access -> 404
+ * - User has access but insufficient permission -> 403
  */
 @Service
 public class DocumentAccessService {
@@ -33,22 +35,39 @@ public class DocumentAccessService {
         this.permissionRepository = permissionRepository;
     }
 
-    public DocumentAccess requireAccess(UUID documentId, UUID userId, DocumentAction action) {
-        Document doc = documentRepository.findById(documentId).orElseThrow(DocumentAccessService::notFound);
-
-        DocumentRole role = doc.getOwnerId().equals(userId)
-                ? DocumentRole.OWNER
-                : permissionRepository.findByDocumentIdAndUserId(documentId, userId)
-                .map(DocumentPermission::getRole)
+    public DocumentAccess requireAccess(
+            UUID documentId,
+            UUID userId,
+            DocumentAction action
+    ) {
+        Document document = documentRepository.findById(documentId)
                 .orElseThrow(DocumentAccessService::notFound);
 
-        if (!role.allows(action)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You do not have permission to do this");
+        DocumentRole role;
+
+        if (document.getOwnerId().equals(userId)) {
+            role = DocumentRole.OWNER;
+        } else {
+            role = permissionRepository
+                    .findByDocumentIdAndUserId(documentId, userId)
+                    .map(DocumentPermission::getRole)
+                    .orElseThrow(DocumentAccessService::notFound);
         }
-        return new DocumentAccess(doc, role);
+
+        if (!role.allows(action)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "You do not have permission to do this"
+            );
+        }
+
+        return new DocumentAccess(document, role);
     }
 
     private static ApiException notFound() {
-        return new ApiException(HttpStatus.NOT_FOUND, "Document not found");
+        return new ApiException(
+                HttpStatus.NOT_FOUND,
+                "Document not found"
+        );
     }
 }

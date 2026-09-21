@@ -1,12 +1,9 @@
 package com.zenstore.service;
 
-import com.zenstore.common.ApiException;
-import com.zenstore.common.PageResponse;
 import com.zenstore.document.FileTypePolicy;
-import com.zenstore.document.FileTypePolicy.FileType;
-import com.zenstore.dto.DocumentAccess;
 import com.zenstore.dto.DocumentResponse;
 import com.zenstore.dto.DownloadResult;
+import com.zenstore.dto.RenameRequest;
 import com.zenstore.entity.Document;
 import com.zenstore.enums.DocumentAction;
 import com.zenstore.enums.DocumentRole;
@@ -15,238 +12,562 @@ import com.zenstore.mapper.DocumentMapper;
 import com.zenstore.repository.DocumentKeywordRepository;
 import com.zenstore.repository.DocumentPermissionRepository;
 import com.zenstore.repository.DocumentRepository;
-import com.zenstore.service.DocumentProcessingService;
 import com.zenstore.storage.CloudinaryStorageService;
-import com.zenstore.storage.CloudinaryStorageService.StoredAsset;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class DocumentService {
-
-    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
 
     private final DocumentRepository documentRepository;
     private final DocumentPermissionRepository permissionRepository;
     private final DocumentKeywordRepository keywordRepository;
-    private final DocumentAccessService access;
+    private final DocumentAccessService accessService;
     private final DocumentMapper mapper;
     private final DocumentProcessingService processing;
-    private final CloudinaryStorageService storage;
-    private final FileTypePolicy fileTypes;
-    private final TransactionTemplate tx;
+    private final CloudinaryStorageService cloudinary;
+    private final FileTypePolicy fileTypePolicy;
+    private final TransactionTemplate transactionTemplate;
 
-    public DocumentService(DocumentRepository documentRepository,
-                           DocumentPermissionRepository permissionRepository,
-                           DocumentKeywordRepository keywordRepository,
-                           DocumentAccessService access,
-                           DocumentMapper mapper,
-                           DocumentProcessingService processing,
-                           CloudinaryStorageService storage,
-                           FileTypePolicy fileTypes,
-                           TransactionTemplate tx) {
-        this.documentRepository = documentRepository;
-        this.permissionRepository = permissionRepository;
-        this.keywordRepository = keywordRepository;
-        this.access = access;
-        this.mapper = mapper;
-        this.processing = processing;
-        this.storage = storage;
-        this.fileTypes = fileTypes;
-        this.tx = tx;
-    }
+    @Value("${app.ai.enabled:false}")
+    private boolean aiEnabled;
 
-    // Not @Transactional on purpose: no DB connection is held open during network calls to Cloudinary
-    // or the AI service. Each repository call is its own short transaction, and failures are compensated.
+    // -------------------------------------------------------------------------
+    // UPLOAD
+    // -------------------------------------------------------------------------
 
-    public DocumentResponse upload(UUID userId, MultipartFile file) {
-        String name = sanitizeName(requireFile(file).getOriginalFilename());
-        FileType type = fileTypes.resolve(name);
-        byte[] bytes = readBytes(file);
+    public DocumentResponse upload(
+            UUID userId,
+            MultipartFile file
+    ) {
+        requireFile(file);
 
-        StoredAsset asset = storage.upload(bytes, newPublicId(userId, type), resourceTypeOf(type));
+        String fileName = sanitizeName(
+                file.getOriginalFilename()
+        );
 
-        Document doc = new Document();
-        doc.setOwnerId(userId);
-        doc.setName(name);
-        doc.setMimeType(type.mimeType());
-        doc.setSizeBytes(bytes.length);
-        doc.setCloudinaryPublicId(asset.publicId());
-        doc.setResourceType(asset.resourceType());
-        doc.setStatus(initialStatus());
+        byte[] content = readBytes(file);
 
-        Document saved;
+        FileTypePolicy.FileType fileType =
+                fileTypePolicy.resolve(fileName);
+
+        String mimeType = fileType.mimeType();
+        String resourceType = resourceType(fileType);
+
+        String newPublicId = buildPublicId();
+
+        CloudinaryStorageService.StoredAsset uploaded =
+                cloudinary.upload(
+                        content,
+                        newPublicId,
+                        resourceType
+                );
+
         try {
-            saved = documentRepository.save(doc);
-        } catch (RuntimeException e) {
-            storage.deleteQuietly(asset.publicId(), asset.resourceType()); // don't leave an orphan behind
-            throw e;
+            Document saved = transactionTemplate.execute(status -> {
+
+                Document document = new Document();
+
+                document.setOwnerId(userId);
+                document.setName(fileName);
+                document.setMimeType(mimeType);
+                document.setSizeBytes(content.length);
+                document.setCloudinaryPublicId(
+                        uploaded.publicId()
+                );
+                document.setResourceType(
+                        uploaded.resourceType()
+                );
+
+                document.setStatus(
+                        initialStatus()
+                );
+
+                return documentRepository.save(document);
+            });
+
+            if (saved == null) {
+                throw new IllegalStateException(
+                        "Failed to create document"
+                );
+            }
+
+            triggerProcessing(saved);
+
+            return mapper.toResponse(
+                    saved,
+                    DocumentRole.OWNER
+            );
+
+        } catch (RuntimeException ex) {
+            cloudinary.deleteQuietly(
+                    uploaded.publicId(),
+                    uploaded.resourceType()
+            );
+
+            throw ex;
         }
-        triggerProcessing(saved); // only after the row is committed
-        return mapper.toResponse(saved, DocumentRole.OWNER);
     }
 
-    /** Documents owned by the user. Documents shared with them are listed by ShareService. */
-    public PageResponse<DocumentResponse> list(UUID userId, String q, int page, int size) {
-        Pageable pageable = PageRequest.of(
-                Math.max(page, 0),
-                Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "updatedAt"));
+    // -------------------------------------------------------------------------
+    // LIST
+    // -------------------------------------------------------------------------
 
-        Page<Document> result = (q == null || q.isBlank())
-                ? documentRepository.findByOwnerId(userId, pageable)
-                : documentRepository.findByOwnerIdAndNameContainingIgnoreCase(userId, q.trim(), pageable);
-        return PageResponse.of(result, mapper.toResponses(result.getContent(), d -> DocumentRole.OWNER));
-    }
+    public Page<DocumentResponse> list(
+            UUID userId,
+            String search,
+            Pageable pageable
+    ) {
+        Page<Document> documents;
 
-    public DocumentResponse get(UUID userId, UUID documentId) {
-        DocumentAccess a = access.requireAccess(documentId, userId, DocumentAction.VIEW);
-        return mapper.toResponse(a.document(), a.role());
-    }
+        if (search == null || search.isBlank()) {
 
-    public DocumentResponse rename(UUID userId, UUID documentId, String newName) {
-        DocumentAccess a = access.requireAccess(documentId, userId, DocumentAction.EDIT);
-        Document doc = a.document();
-        doc.setName(sanitizeName(newName));
-        return mapper.toResponse(documentRepository.save(doc), a.role());
-    }
+            documents = documentRepository.findByOwnerId(
+                    userId,
+                    pageable
+            );
 
-    /** Replaces the file behind a document. The new file must be the same type as the original. */
-    public DocumentResponse replaceContent(UUID userId, UUID documentId, MultipartFile file) {
-        DocumentAccess a = access.requireAccess(documentId, userId, DocumentAction.EDIT);
-        Document doc = a.document();
+        } else {
 
-        String newFileName = sanitizeName(requireFile(file).getOriginalFilename());
-        FileType type = fileTypes.resolve(newFileName);
-        if (!type.mimeType().equals(doc.getMimeType())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "The replacement must be the same type of file as the original");
+            documents =
+                    documentRepository
+                            .findByOwnerIdAndNameContainingIgnoreCase(
+                                    userId,
+                                    search.trim(),
+                                    pageable
+                            );
         }
-        byte[] bytes = readBytes(file);
 
-        String oldPublicId = doc.getCloudinaryPublicId();
-        String oldResourceType = doc.getResourceType();
+        return documents.map(
+                document -> mapper.toResponse(
+                        document,
+                        DocumentRole.OWNER
+                )
+        );
+    }
 
-        StoredAsset asset = storage.upload(bytes, newPublicId(doc.getOwnerId(), type), resourceTypeOf(type));
-        doc.setCloudinaryPublicId(asset.publicId());
-        doc.setResourceType(asset.resourceType());
-        doc.setSizeBytes(bytes.length);
-        doc.setCategory(null); // old category/keywords describe the old content
-        doc.setStatus(initialStatus());
+    // -------------------------------------------------------------------------
+    // GET
+    // -------------------------------------------------------------------------
 
-        Document saved;
+    public DocumentResponse get(
+            UUID documentId,
+            UUID userId
+    ) {
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.VIEW
+        );
+
+        return mapper.toResponse(
+                access.document(),
+                access.role()
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // RENAME
+    // -------------------------------------------------------------------------
+
+    public DocumentResponse rename(
+            UUID documentId,
+            UUID userId,
+            RenameRequest request
+    ) {
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.EDIT
+        );
+
+        Document document = access.document();
+
+        String newName = sanitizeName(
+                request.name()
+        );
+
+        document.setName(newName);
+
+        Document saved =
+                documentRepository.save(document);
+
+        return mapper.toResponse(
+                saved,
+                access.role()
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // REPLACE CONTENT
+    // -------------------------------------------------------------------------
+
+    public DocumentResponse replaceContent(
+            UUID documentId,
+            UUID userId,
+            MultipartFile file
+    ) {
+        requireFile(file);
+
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.EDIT
+        );
+
+        Document document = access.document();
+
+        String fileName = sanitizeName(
+                file.getOriginalFilename()
+        );
+
+        byte[] content = readBytes(file);
+
+        FileTypePolicy.FileType fileType =
+                fileTypePolicy.resolve(fileName);
+
+        String mimeType = fileType.mimeType();
+        String resourceType = resourceType(fileType);
+
+        if (!document.getMimeType().equalsIgnoreCase(mimeType)) {
+            throw new IllegalArgumentException(
+                    "Replacement file must have the same MIME type"
+            );
+        }
+
+        String oldPublicId =
+                document.getCloudinaryPublicId();
+
+        String oldResourceType =
+                document.getResourceType();
+
+        String newPublicId = buildPublicId();
+
+        CloudinaryStorageService.StoredAsset uploaded =
+                cloudinary.upload(
+                        content,
+                        newPublicId,
+                        resourceType
+                );
+
         try {
-            saved = documentRepository.save(doc);
-        } catch (RuntimeException e) {
-            storage.deleteQuietly(asset.publicId(), asset.resourceType());
-            throw e;
+            Document saved = transactionTemplate.execute(status -> {
+
+                document.setName(fileName);
+
+                document.setMimeType(mimeType);
+
+                document.setSizeBytes(
+                        content.length
+                );
+
+                document.setCloudinaryPublicId(
+                        uploaded.publicId()
+                );
+
+                document.setResourceType(
+                        uploaded.resourceType()
+                );
+
+                document.setCategory(null);
+
+                document.setStatus(
+                        initialStatus()
+                );
+
+                Document updated =
+                        documentRepository.save(document);
+
+                /*
+                 * Keyword deletion belongs inside the same DB
+                 * transaction as the document update.
+                 */
+                keywordRepository.deleteByDocumentId(
+                        documentId
+                );
+
+                return updated;
+            });
+
+            if (saved == null) {
+                throw new IllegalStateException(
+                        "Failed to replace document content"
+                );
+            }
+
+            /*
+             * DB transaction has successfully committed.
+             * The old asset is no longer referenced by the DB.
+             */
+            cloudinary.deleteQuietly(
+                    oldPublicId,
+                    oldResourceType
+            );
+
+            triggerProcessing(saved);
+
+            return mapper.toResponse(
+                    saved,
+                    access.role()
+            );
+
+        } catch (RuntimeException ex) {
+
+            /*
+             * The new asset was uploaded but DB update failed.
+             * Remove the new asset to avoid an orphan.
+             */
+            cloudinary.deleteQuietly(
+                    uploaded.publicId(),
+                    uploaded.resourceType()
+            );
+
+            throw ex;
         }
-        keywordRepository.deleteByDocumentId(saved.getId());
-        storage.deleteQuietly(oldPublicId, oldResourceType);
-        triggerProcessing(saved);
-        return mapper.toResponse(saved, a.role());
     }
 
-    /** Re-runs categorization, e.g. after a FAILED status. Needs EDIT permission. */
-    public DocumentResponse reprocess(UUID userId, UUID documentId) {
-        if (!processing.isEnabled()) {
-            throw new ApiException(HttpStatus.CONFLICT, "AI processing is disabled");
+    // -------------------------------------------------------------------------
+    // REPROCESS
+    // -------------------------------------------------------------------------
+
+    public DocumentResponse reprocess(
+            UUID documentId,
+            UUID userId
+    ) {
+        if (!aiEnabled) {
+            throw new IllegalStateException(
+                    "AI document processing is disabled"
+            );
         }
-        DocumentAccess a = access.requireAccess(documentId, userId, DocumentAction.EDIT);
-        Document doc = a.document();
-        if (doc.getStatus() != DocumentStatus.PROCESSING) {
-            doc.setStatus(DocumentStatus.PROCESSING);
-            doc = documentRepository.save(doc);
-            triggerProcessing(doc);
+
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.EDIT
+        );
+
+        Document document = access.document();
+
+        if (document.getStatus() ==
+                DocumentStatus.PROCESSING) {
+
+            return mapper.toResponse(
+                    document,
+                    access.role()
+            );
         }
-        return mapper.toResponse(doc, a.role());
+
+        int updated =
+                documentRepository.markProcessing(
+                        document.getId(),
+                        DocumentStatus.PROCESSING
+                );
+
+        if (updated == 0) {
+
+            Document latest =
+                    documentRepository
+                            .findById(documentId)
+                            .orElseThrow(() ->
+                                    new IllegalStateException(
+                                            "Document not found"
+                                    )
+                            );
+
+            return mapper.toResponse(
+                    latest,
+                    access.role()
+            );
+        }
+
+        document.setStatus(
+                DocumentStatus.PROCESSING
+        );
+
+        triggerProcessing(document);
+
+        return mapper.toResponse(
+                document,
+                access.role()
+        );
     }
 
-    /** Owner only. Removes shares, keywords and the row in one transaction, then the stored file. */
-    public void delete(UUID userId, UUID documentId) {
-        Document doc = access.requireAccess(documentId, userId, DocumentAction.MANAGE).document();
-        tx.executeWithoutResult(status -> {
-            permissionRepository.deleteByDocumentId(doc.getId());
-            keywordRepository.deleteByDocumentId(doc.getId());
-            documentRepository.delete(doc);
+    // -------------------------------------------------------------------------
+    // DELETE
+    // -------------------------------------------------------------------------
+
+    public void delete(
+            UUID documentId,
+            UUID userId
+    ) {
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.MANAGE
+        );
+
+        Document document = access.document();
+
+        String publicId =
+                document.getCloudinaryPublicId();
+
+        String resourceType =
+                document.getResourceType();
+
+        transactionTemplate.executeWithoutResult(status -> {
+
+            permissionRepository.deleteByDocumentId(
+                    documentId
+            );
+
+            keywordRepository.deleteByDocumentId(
+                    documentId
+            );
+
+            documentRepository.delete(document);
         });
-        storage.deleteQuietly(doc.getCloudinaryPublicId(), doc.getResourceType());
+
+        /*
+         * Only delete external storage after the DB
+         * transaction successfully commits.
+         */
+        cloudinary.deleteQuietly(
+                publicId,
+                resourceType
+        );
     }
 
-    /** The caller must close the returned stream. */
-    public DownloadResult download(UUID userId, UUID documentId) {
-        Document doc = access.requireAccess(documentId, userId, DocumentAction.VIEW).document();
-        return new DownloadResult(doc, storage.open(doc.getCloudinaryPublicId(), doc.getResourceType()));
+    // -------------------------------------------------------------------------
+    // DOWNLOAD
+    // -------------------------------------------------------------------------
+
+    public DownloadResult download(
+            UUID documentId,
+            UUID userId
+    ) {
+        var access = accessService.requireAccess(
+                documentId,
+                userId,
+                DocumentAction.VIEW
+        );
+
+        Document document = access.document();
+
+        CloudinaryStorageService.OpenedAsset asset =
+                cloudinary.open(
+                        document.getCloudinaryPublicId(),
+                        document.getResourceType()
+                );
+
+        return new DownloadResult(
+                document,
+                asset
+        );
     }
 
-    // ---------- helpers ----------
+    // -------------------------------------------------------------------------
+    // PROCESSING
+    // -------------------------------------------------------------------------
 
-    private DocumentStatus initialStatus() {
-        return processing.isEnabled() ? DocumentStatus.PROCESSING : DocumentStatus.READY;
-    }
-
-    private void triggerProcessing(Document doc) {
-        if (!processing.isEnabled() || doc.getStatus() != DocumentStatus.PROCESSING) {
+    private void triggerProcessing(
+            Document document
+    ) {
+        if (!aiEnabled) {
             return;
         }
+
         try {
-            processing.processAsync(doc.getId());
-        } catch (TaskRejectedException e) {
-            log.warn("AI queue is full; document {} marked FAILED (can be retried)", doc.getId());
-            processing.markFailed(doc.getId(), doc.getCloudinaryPublicId());
+            processing.processAsync(
+                    document.getId()
+            );
+
+        } catch (TaskRejectedException ex) {
+
+            processing.markFailed(
+                    document.getId(),
+                    document.getCloudinaryPublicId()
+            );
         }
     }
 
-    private static MultipartFile requireFile(MultipartFile file) {
+    // -------------------------------------------------------------------------
+    // HELPERS
+    // -------------------------------------------------------------------------
+
+    private DocumentStatus initialStatus() {
+        return aiEnabled
+                ? DocumentStatus.PROCESSING
+                : DocumentStatus.READY;
+    }
+
+    private String resourceType(
+            FileTypePolicy.FileType fileType
+    ) {
+        return fileType.image()
+                ? "image"
+                : "raw";
+    }
+
+    private String buildPublicId() {
+        return UUID.randomUUID().toString();
+    }
+
+    private void requireFile(
+            MultipartFile file
+    ) {
         if (file == null || file.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "No file was provided or the file is empty");
+            throw new IllegalArgumentException(
+                    "File must not be empty"
+            );
         }
-        return file;
     }
 
-    private static byte[] readBytes(MultipartFile file) {
+    private byte[] readBytes(
+            MultipartFile file
+    ) {
         try {
             return file.getBytes();
-        } catch (IOException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Could not read the uploaded file");
+
+        } catch (IOException ex) {
+            throw new UncheckedIOException(
+                    "Failed to read uploaded file",
+                    ex
+            );
         }
     }
 
-    /** Strips any path, control characters and surrounding whitespace from a user-supplied name. */
-    static String sanitizeName(String raw) {
-        if (raw == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "File name is required");
+    private String sanitizeName(
+            String name
+    ) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "File name must not be empty"
+            );
         }
-        String name = raw.replace('\\', '/');
-        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").trim();
-        if (name.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "File name is required");
-        }
-        if (name.length() > 255) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "File name must be at most 255 characters");
-        }
-        return name;
-    }
 
-    private static String resourceTypeOf(FileType type) {
-        return type.image() ? "image" : "raw";
-    }
+        String sanitized = name
+                .replace("\\", "_")
+                .replace("/", "_")
+                .replace("..", "_")
+                .trim();
 
-    /** Server-generated, so user input never influences storage paths. Raw assets keep their extension. */
-    private static String newPublicId(UUID ownerId, FileType type) {
-        String id = "zenstore/" + ownerId + "/" + UUID.randomUUID();
-        return type.image() ? id : id + "." + type.extension();
+        if (sanitized.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Invalid file name"
+            );
+        }
+
+        return sanitized;
     }
 }

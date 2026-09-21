@@ -1,7 +1,7 @@
 package com.zenstore.service;
 
 import com.zenstore.ai.AiServiceClient;
-import com.zenstore.ai.AnalysisResult;
+import com.zenstore.dto.AnalysisResult;
 import com.zenstore.entity.Document;
 import com.zenstore.enums.DocumentStatus;
 import com.zenstore.repository.DocumentRepository;
