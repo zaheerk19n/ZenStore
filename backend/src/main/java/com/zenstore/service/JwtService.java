@@ -21,12 +21,30 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.secret}") String base64Secret,
                       @Value("${app.jwt.access-token-minutes}") long accessTokenMinutes) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
+
+        if (base64Secret == null || base64Secret.isBlank()) {
+            throw new IllegalStateException(
+                    "The JWT secret is empty. Set JWT_SECRET (generate one with: openssl rand -base64 32).");
+        }
+
+        byte[] keyBytes;
+        try {
+            keyBytes = Decoders.BASE64.decode(base64Secret);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("JWT_SECRET is not valid Base64.", e);
+        }
+
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes.");
+        }
+
+        this.key = Keys.hmacShaKeyFor(keyBytes);
         this.accessTokenMinutes = accessTokenMinutes;
     }
 
     public String generateAccessToken(User user) {
         Instant now = Instant.now();
+
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
@@ -39,7 +57,11 @@ public class JwtService {
 
     /** Verifies signature and expiry. Throws JwtException if invalid. */
     public Claims parse(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        return Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 
     public long accessTokenTtlSeconds() {

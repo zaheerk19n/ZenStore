@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** myRole tells the frontend which buttons to show (OWNER, EDITOR or VIEWER). */
+/** myAccess tells the frontend which buttons to show (OWNER, EDITOR or VIEWER). */
 public record DocumentResponse(
         UUID id,
         String name,
@@ -17,14 +17,31 @@ public record DocumentResponse(
         String category,
         DocumentStatus status,
         List<String> keywords,
-        DocumentRole myRole,
         UUID ownerId,
+        /** Only set for the owner. A folder belongs to its owner and is not visible to people it is shared with. */
+        UUID folderId,
+        DocumentRole myAccess,
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static DocumentResponse from(Document d, DocumentRole myRole, List<String> keywords) {
-        return new DocumentResponse(d.getId(), d.getName(), d.getMimeType(), d.getSizeBytes(),
-                d.getCategory(), d.getStatus(), keywords, myRole, d.getOwnerId(),
-                d.getCreatedAt(), d.getUpdatedAt());
+    public static DocumentResponse from(
+            Document d,
+            DocumentRole myAccess,
+            List<String> keywords
+    ) {
+        return new DocumentResponse(
+                d.getId(),
+                d.getName(),
+                d.getMimeType(),
+                d.getSizeBytes(),
+                d.getCategory(),
+                d.getStatus(),
+                keywords,
+                d.getOwnerId(),
+                myAccess == DocumentRole.OWNER ? d.getFolderId() : null,
+                myAccess,
+                d.getCreatedAt(),
+                d.getUpdatedAt()
+        );
     }
 }

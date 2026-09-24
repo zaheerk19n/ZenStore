@@ -24,6 +24,10 @@ public class Document {
     @Column(name = "owner_id", nullable = false, updatable = false)
     private UUID ownerId;
 
+    /** The owner's folder holding this document, or null for the top level. */
+    @Column(name = "folder_id")
+    private UUID folderId;
+
     /** Display name shown to users. Independent of the stored asset. */
     @Column(nullable = false, length = 255)
     private String name;

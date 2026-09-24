@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,9 @@ public interface DocumentPermissionRepository extends JpaRepository<DocumentPerm
     List<DocumentPermission> findByDocumentIdOrderByCreatedAtAsc(UUID documentId);
 
     Page<DocumentPermission> findByUserId(UUID userId, Pageable pageable);
+
+    List<DocumentPermission> findByUserIdAndDocumentIdIn(UUID userId, Collection<UUID> documentIds);
+
 
     @Modifying
     @Transactional

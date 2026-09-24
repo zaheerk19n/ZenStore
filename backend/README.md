@@ -1,105 +1,351 @@
 # ZenStore Backend
 
-Spring Boot 3.3 / Java 21 / PostgreSQL / Spring Security + JWT / Cloudinary.
+A enterprise-grade, high-performance Document Management and Organization System API built with **Spring Boot 3.3**, **Java 21**, **PostgreSQL**, **Spring Security + JWT**, and **Cloudinary**.
 
-Phase 1: auth. Phase 2: documents. Phase 3: sharing. Phase 4: AI integration (Spring side).
+---
 
-## Run
+## Table of Contents
 
-    docker compose up -d          # PostgreSQL on :5432
-    mvn spring-boot:run           # API on :8080
+- [Project Overview](#project-overview)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
+- [Database Schema Details](#database-schema-details)
+- [Environment Variables](#environment-variables)
+- [Setup and Installation Instructions](#setup-and-installation-instructions)
+- [API Endpoints Documentation](#api-endpoints-documentation)
+- [AI Service Integration Contract](#ai-service-integration-contract)
 
-Config lives in `src/main/resources/application.yml`; override with env vars or a local `.env`
-file (copy `.env.example`; `.env` is git-ignored). Generate a real JWT secret with `openssl rand -base64 32`.
+---
 
-## Cloudinary setup
+## Project Overview
 
-1. Create a free account at cloudinary.com and open the Dashboard.
-2. Put the cloud name, API key and API secret in `.env`.
-3. Restart. Without them the app starts, but file operations return 503.
+ZenStore Backend handles secure multi-tenant document storage, hierarchical folder navigation, role-based sharing, document versioning, and asynchronous AI-powered categorization & keyword extraction. Files are securely uploaded to Cloudinary, metadata is stored in PostgreSQL, and document access is controlled strictly via JWT and granular permission levels.
 
-If PDF or ZIP downloads fail with a 502, enable delivery of PDF and ZIP files in
-Cloudinary Console > Settings > Security (new accounts restrict it).
+---
 
-## Endpoints (all except /api/auth/** need `Authorization: Bearer <accessToken>`)
+## Key Features
 
-### Auth
-| Method | Path                | Notes                                     |
-|--------|---------------------|-------------------------------------------|
-| POST   | /api/auth/register  | returns access token, sets refresh cookie |
-| POST   | /api/auth/login     | same                                      |
-| POST   | /api/auth/refresh   | uses refresh cookie, rotates it           |
-| POST   | /api/auth/logout    | revokes token, clears cookie              |
-| GET    | /api/users/me       | current user                              |
+1. **Authentication & Session Management**
+   - User registration and login using BCrypt password hashing.
+   - Dual-token security mechanism: short-lived **JWT Access Tokens** (passed via HTTP headers) and long-lived **HTTP-only Refresh Cookies** with automated rotation and server-side revocation tracking.
 
-### Documents
-| Method | Path                          | Who        | Notes                                       |
-|--------|-------------------------------|------------|---------------------------------------------|
-| POST   | /api/documents                | any user   | multipart, field `file`                     |
-| GET    | /api/documents                | any user   | your own docs; `?q=&page=&size=`            |
-| GET    | /api/documents/{id}           | viewer+    | metadata incl. `category`, `keywords`, `status`, `myRole` |
-| PATCH  | /api/documents/{id}           | editor+    | rename, body `{"name": "..."}`              |
-| PUT    | /api/documents/{id}/content   | editor+    | replace file (same type only)               |
-| GET    | /api/documents/{id}/content   | viewer+    | stream file; `?download=true` forces save   |
-| POST   | /api/documents/{id}/reprocess | editor+    | re-run AI categorization (202)              |
-| DELETE | /api/documents/{id}           | owner      | removes shares, keywords, row and file      |
+2. **Cloud-Based File Storage**
+   - Direct streaming integration with **Cloudinary** for scalable file storage.
+   - Built-in mime type detection and payload validation (configurable maximum file size limits).
 
-### Sharing
-| Method | Path                                 | Who     | Notes                                               |
-|--------|--------------------------------------|---------|-----------------------------------------------------|
-| GET    | /api/documents/shared-with-me        | any user| `?page=&size=`, newest share first                  |
-| GET    | /api/documents/{id}/shares           | owner   | who has access                                      |
-| POST   | /api/documents/{id}/shares           | owner   | `{"email": "...", "role": "VIEWER"\|"EDITOR"}`; re-sharing updates the role |
-| PATCH  | /api/documents/{id}/shares/{userId}  | owner   | `{"role": "..."}`                                   |
-| DELETE | /api/documents/{id}/shares/{userId}  | owner, or the user themselves ("leave") | |
+3. **Hierarchical Folder Management**
+   - Nested folder structures with parent-child relationships.
+   - Navigation utilities including breadcrumb path generation, parent/root listing, renaming, moving folders, and cascading deletion checks.
 
-Roles: VIEWER can view and download. EDITOR can also rename, replace the file and re-run AI.
-Only the OWNER can delete, share and change sharing. A user with no access gets 404 (as if the
-document did not exist); a user with too little access gets 403.
+4. **Role-Based Sharing & Granular Permissions**
+   - Access levels per document:
+     - `OWNER`: Full administrative access (rename, move, replace, reprocess, share, delete).
+     - `EDITOR`: Read, download, content replacement, renaming, and AI reprocessing.
+     - `VIEWER`: Read and download access only.
+   - Ability for owners to grant/update/revoke access by email, and for shared users to voluntarily leave a shared document.
 
-## AI categorization (Phase 4)
+5. **Document Versioning & Restoration**
+   - Version history tracking whenever document content is updated.
+   - Download or stream specific historical versions of files.
+   - One-click version restoration (reverting to an earlier version preserves the existing state as a new historical snapshot).
 
-Disabled by default so the backend works on its own. To enable, run the Python service and set
-`AI_ENABLED=true`, `AI_SERVICE_URL`, and `AI_SERVICE_API_KEY`.
+6. **Asynchronous AI Categorization & Keyword Extraction**
+   - Non-blocking background worker pool for AI processing.
+   - Automatic execution on file upload or content replacement.
+   - Categorization, score-based keyword extraction (up to 20 keywords per document), status lifecycle (`PROCESSING` $\rightarrow$ `READY` / `FAILED`), and automatic retry on startup for interrupted jobs.
 
-After an upload (or a file replacement) the document has `status: PROCESSING` and the request
-returns immediately. A background pool sends the file to the Python service; when it answers, the
-document becomes `READY` with `category` and `keywords`, or `FAILED` (retry with
-`POST /api/documents/{id}/reprocess`). The frontend can poll `GET /api/documents/{id}` while
-the status is PROCESSING. Documents left in PROCESSING by a restart are re-queued on startup.
+7. **Search & Analytics**
+   - Multi-criteria filtering by name, keywords, category, folder context, and scope (`ALL`, `OWNED`, `SHARED`).
+   - Category statistics endpoint providing document counts grouped by category across accessible documents.
 
-### Contract the Python service must implement
+---
 
-    POST {AI_SERVICE_URL}/api/v1/analyze
-    Header:  X-API-Key: <AI_SERVICE_API_KEY>      (reject with 401 if wrong)
-    Body:    multipart/form-data
-               file      the document bytes
-               fileName  original file name (UTF-8)
-               mimeType  e.g. application/pdf
-    200:     {"category": "Invoice",
-              "keywords": [{"keyword": "payment terms", "score": 0.83}, ...]}
+## Technology Stack
 
-- 4xx from the service = permanent failure, not retried. 5xx and connection errors are retried up to
-  `max-attempts` times with a growing delay.
-- Unreadable or unsupported content should still return 200 with a fallback category (e.g. "Other")
-  and empty keywords, so the document does not end up FAILED.
-- At most 20 keywords per document are stored, with length limited to 100 characters.
+- **Core Framework**: Java 21, Spring Boot 3.3.5
+- **Security**: Spring Security 6, JJWT (`io.jsonwebtoken:jjwt-api:0.12.6`), BCrypt
+- **Database & ORM**: PostgreSQL, Spring Data JPA, Hibernate, Transaction Management
+- **Cloud Storage**: Cloudinary Java SDK (`com.cloudinary:cloudinary-http45:1.39.0`)
+- **Utilities**: Lombok, Jakarta Bean Validation (`spring-boot-starter-validation`)
+- **Build Tool**: Apache Maven (`./mvnw`)
+- **Containerization**: Docker & Docker Compose
 
-## Try it
+---
 
-    curl -i -c jar.txt -X POST localhost:8080/api/auth/register \
-      -H 'Content-Type: application/json' \
-      -d '{"name":"Ada","email":"ada@example.com","password":"password123"}'
+## Database Schema Details
 
-    TOKEN=<accessToken>
-    curl -X POST localhost:8080/api/documents -H "Authorization: Bearer $TOKEN" -F "file=@./report.pdf"
+The database comprises 7 key entity tables managed via PostgreSQL:
 
-    # share with another registered user
-    curl -X POST localhost:8080/api/documents/<id>/shares -H "Authorization: Bearer $TOKEN" \
-      -H 'Content-Type: application/json' -d '{"email":"bob@example.com","role":"VIEWER"}'
+```
+                      +-------------------+
+                      |       users       |
+                      +-------------------+
+                      | id (UUID, PK)     |
+                      | name              |
+                      | email (UNIQUE)    |
+                      | password_hash     |
+                      | created_at        |
+                      | updated_at        |
+                      +---------+---------+
+                                |
+        +-----------------------+-----------------------+
+        |                       |                       |
+        v                       v                       v
++---------------+       +---------------+       +---------------+
+| refresh_tokens|       |    folders    |       |   documents   |
++---------------+       +---------------+       +---------------+
+| id (PK)       |       | id (PK)       |       | id (PK)       |
+| user_id (FK)  |       | owner_id (FK) |       | owner_id (FK) |
+| token_hash    |       | parent_id(FK) |       | folder_id(FK) |
+| expires_at    |       | name          |       | name          |
+| revoked       |       | created_at    |       | mime_type     |
+| created_at    |       | updated_at    |       | size_bytes    |
++---------------+       +---------------+       | cloud_pub_id  |
+                                                | resource_type |
+                                                | category      |
+                                                | status        |
+                                                | created_at    |
+                                                | updated_at    |
+                                                +-------+-------+
+                                                        |
+        +-----------------------------------------------+-----------------------------------------------+
+        |                                               |                                               |
+        v                                               v                                               v
++-----------------------+               +-----------------------+               +-----------------------+
+|   document_keywords   |               |  document_permissions |               |   document_versions   |
++-----------------------+               +-----------------------+               +-----------------------+
+| id (PK)               |               | id (PK)               |               | id (PK)               |
+| document_id (FK)      |               | document_id (FK)      |               | document_id (FK)      |
+| keyword               |               | user_id (FK)          |               | version_number        |
+| score                 |               | role (VIEWER/EDITOR)  |               | cloud_pub_id          |
++-----------------------+               | created_at            |               | resource_type         |
+                                        +-----------------------+               | mime_type, size_bytes |
+                                                                                | created_at            |
+                                                                                +-----------------------+
+```
 
-    # as bob
-    curl localhost:8080/api/documents/shared-with-me -H "Authorization: Bearer $BOB_TOKEN"
+### Table Specifications
 
-Frontend note: `<img>`/`<iframe>` cannot send an Authorization header, so load files with `fetch`
-plus the Bearer token, then use `URL.createObjectURL(blob)` for previews.
+1. **`users`**: User profiles and authentication data.
+   - `id` (UUID, Primary Key)
+   - `name` (VARCHAR, Not Null)
+   - `email` (VARCHAR, Unique, Not Null)
+   - `password_hash` (VARCHAR, Not Null)
+   - `created_at`, `updated_at` (TIMESTAMP)
+
+2. **`refresh_tokens`**: Active/revoked refresh token hashes for session security.
+   - `id` (UUID, Primary Key)
+   - `user_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `token_hash` (VARCHAR, Not Null)
+   - `expires_at` (TIMESTAMP, Not Null)
+   - `revoked` (BOOLEAN, Default `false`)
+   - `created_at` (TIMESTAMP)
+
+3. **`folders`**: Directory hierarchy per user.
+   - `id` (UUID, Primary Key)
+   - `owner_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `parent_id` (UUID, Self-referential Foreign Key $\rightarrow$ `folders.id`, Nullable)
+   - `name` (VARCHAR, Not Null)
+   - `created_at`, `updated_at` (TIMESTAMP)
+
+4. **`documents`**: Document metadata and Cloudinary storage identifiers.
+   - `id` (UUID, Primary Key)
+   - `owner_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `folder_id` (UUID, Foreign Key $\rightarrow$ `folders.id`, Nullable)
+   - `name` (VARCHAR, Not Null)
+   - `mime_type` (VARCHAR, Not Null)
+   - `size_bytes` (BIGINT, Not Null)
+   - `cloudinary_public_id` (VARCHAR, Not Null)
+   - `resource_type` (VARCHAR, e.g. `raw`, `image`, `video`)
+   - `category` (VARCHAR, Nullable, updated by AI)
+   - `status` (ENUM: `PROCESSING`, `READY`, `FAILED`)
+   - `created_at`, `updated_at` (TIMESTAMP)
+
+5. **`document_keywords`**: Extracted tags and confidence scores.
+   - `id` (BIGSERIAL, Primary Key)
+   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
+   - `keyword` (VARCHAR, Not Null)
+   - `score` (DOUBLE PRECISION, Not Null)
+
+6. **`document_permissions`**: Explicit shares between users and documents.
+   - `id` (UUID, Primary Key)
+   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
+   - `user_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `role` (ENUM: `VIEWER`, `EDITOR`)
+   - `created_at` (TIMESTAMP)
+
+7. **`document_versions`**: Immutable historical file versions.
+   - `id` (UUID, Primary Key)
+   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
+   - `version_number` (INT, Not Null)
+   - `cloudinary_public_id` (VARCHAR, Not Null)
+   - `resource_type` (VARCHAR, Not Null)
+   - `mime_type` (VARCHAR, Not Null)
+   - `size_bytes` (BIGINT, Not Null)
+   - `created_at` (TIMESTAMP)
+
+---
+
+## Environment Variables
+
+Configured via `src/main/resources/application.yml` or overridden via a `.env` file in the root directory:
+
+| Environment Variable | Description | Default Value | Required |
+| :--- | :--- | :--- | :--- |
+| `DB_URL` | PostgreSQL JDBC Connection URL | `jdbc:postgresql://localhost:5432/zenstore` | No |
+| `DB_USER` | PostgreSQL Username | `zenstore` | No |
+| `DB_PASSWORD` | PostgreSQL Password | `zaheer` | No |
+| `JWT_SECRET` | Base64-encoded secret key (min 32 bytes) | *Development Key* | **Yes (in Prod)** |
+| `CORS_ORIGINS` | Allowed origins for CORS policy | `http://localhost:5173` | No |
+| `COOKIE_SECURE` | Set `true` to require HTTPS for refresh cookies | `false` | **Yes (in Prod)** |
+| `COOKIE_SAMESITE` | Cookie SameSite policy (`Lax`, `Strict`, `None`) | `Lax` | No |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary Cloud Name | - | **Yes (for storage)** |
+| `CLOUDINARY_API_KEY` | Cloudinary API Key | - | **Yes (for storage)** |
+| `CLOUDINARY_API_SECRET` | Cloudinary API Secret | - | **Yes (for storage)** |
+| `AI_ENABLED` | Toggle Python AI microservice integration | `false` | No |
+| `AI_SERVICE_URL` | Python AI microservice base URL | `http://localhost:8000` | No |
+| `AI_SERVICE_API_KEY` | Secret key sent via `X-API-Key` header | `dev-only-change-me` | No |
+
+---
+
+## Setup and Installation Instructions
+
+### Prerequisites
+
+- **Java JDK 21** or later
+- **Docker & Docker Compose** (for running PostgreSQL)
+- **Cloudinary Account** (for file uploads)
+
+### Step-by-Step Setup
+
+1. **Clone the repository and enter backend directory**:
+   ```bash
+   cd backend
+   ```
+
+2. **Create environment file**:
+   Copy `.env.example` to `.env` and supply your Cloudinary credentials:
+   ```bash
+   cp .env.example .env
+   ```
+
+3. **Start PostgreSQL database**:
+   ```bash
+   docker compose up -d
+   ```
+
+4. **Build and compile project**:
+   - On Linux/macOS:
+     ```bash
+     ./mvnw clean compile
+     ```
+   - On Windows:
+     ```cmd
+     .\mvnw.cmd clean compile
+     ```
+
+5. **Run Application**:
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+   The backend API will start on `http://localhost:8080`.
+
+6. **Run Tests**:
+   ```bash
+   ./mvnw test
+   ```
+
+---
+
+## API Endpoints Documentation
+
+All endpoints except `/api/auth/**` require an `Authorization: Bearer <accessToken>` HTTP header.
+
+### 1. Authentication (`/api/auth`)
+
+| Method | Endpoint | Description | Request Body / Params | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Register a new user | `{"name": "...", "email": "...", "password": "..."}` | `201 Created` + JWT Access Token + HTTP-Only Cookie |
+| `POST` | `/api/auth/login` | Authenticate user | `{"email": "...", "password": "..."}` | `200 OK` + JWT Access Token + HTTP-Only Cookie |
+| `POST` | `/api/auth/refresh` | Rotate access & refresh tokens | Uses `refresh_token` HTTP cookie | `200 OK` + New Access Token + New Cookie |
+| `POST` | `/api/auth/logout` | Invalidate current refresh token | Uses `refresh_token` HTTP cookie | `204 No Content` + Clears Cookie |
+
+### 2. User Profile (`/api/users`)
+
+| Method | Endpoint | Description | Headers | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/users/me` | Fetch authenticated user details | `Bearer <token>` | `200 OK` (`id`, `name`, `email`) |
+
+### 3. Folder Management (`/api/folders`)
+
+| Method | Endpoint | Description | Query / Body | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/folders` | Create a folder | `{"name": "...", "parentId": "UUID (optional)"}` | `201 Created` |
+| `GET` | `/api/folders` | List subfolders or root folders | `?parentId=<folderId>` (omit for root) | `200 OK` (List of folders) |
+| `GET` | `/api/folders/{id}/path` | Fetch breadcrumb trail path | Path parameter `{id}` | `200 OK` (List of parent folders down to current) |
+| `PATCH` | `/api/folders/{id}` | Rename folder | `{"name": "..."}` | `200 OK` |
+| `POST` | `/api/folders/{id}/move` | Move folder to a new parent | `{"parentId": "UUID (optional)"}` | `200 OK` |
+| `DELETE` | `/api/folders/{id}` | Delete empty folder | Path parameter `{id}` | `204 No Content` |
+
+### 4. Document Operations (`/api/documents`)
+
+| Method | Endpoint | Description | Request Payload / Params | Required Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/documents` | Upload a new document | Multipart: `file`, `folderId` (optional) | Any authenticated user |
+| `GET` | `/api/documents` | List user's owned documents | `?q=&category=&folderId=&root=true&page=0&size=20` | Any authenticated user |
+| `GET` | `/api/documents/search` | Search accessible documents | `?q=&category=&scope=ALL\|OWNED\|SHARED&page=0&size=20` | Any authenticated user |
+| `GET` | `/api/documents/categories` | Get category aggregation counts | None | Any authenticated user |
+| `GET` | `/api/documents/{id}` | Get document metadata | Path parameter `{id}` | `VIEWER`+ |
+| `PATCH` | `/api/documents/{id}` | Rename document | Body: `{"name": "..."}` | `EDITOR`+ |
+| `POST` | `/api/documents/{id}/move` | Move document to folder | Body: `{"folderId": "UUID (null for root)"}` | `OWNER` |
+| `PUT` | `/api/documents/{id}/content` | Replace document file content | Multipart: `file` | `EDITOR`+ |
+| `POST` | `/api/documents/{id}/reprocess` | Re-trigger AI analysis job | Path parameter `{id}` | `EDITOR`+ (returns `202 Accepted`) |
+| `GET` | `/api/documents/{id}/content` | Stream / Download file | `?download=true` (forces attachment header) | `VIEWER`+ |
+| `DELETE` | `/api/documents/{id}` | Delete document permanently | Path parameter `{id}` | `OWNER` |
+
+### 5. Document Versioning (`/api/documents/{id}/versions`)
+
+| Method | Endpoint | Description | Request / Query | Required Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/documents/{id}/versions` | List all historical versions | Path parameter `{id}` | `VIEWER`+ |
+| `GET` | `/api/documents/{id}/versions/{versionId}/content` | Stream/Download historical version | `?download=true` | `VIEWER`+ |
+| `POST` | `/api/documents/{id}/versions/{versionId}/restore` | Revert document to historical version | Path parameters `{id}`, `{versionId}` | `EDITOR`+ |
+
+### 6. Document Sharing (`/api/documents/{id}/shares` & `/api/documents/shared-with-me`)
+
+| Method | Endpoint | Description | Body / Params | Required Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/documents/shared-with-me` | List documents shared with caller | `?page=0&size=20` | Any authenticated user |
+| `GET` | `/api/documents/{id}/shares` | List active shares for document | Path parameter `{id}` | `OWNER` |
+| `POST` | `/api/documents/{id}/shares` | Grant access to another user | `{"email": "...", "role": "VIEWER"\|"EDITOR"}` | `OWNER` |
+| `PATCH` | `/api/documents/{id}/shares/{userId}` | Update shared user's role | `{"role": "VIEWER"\|"EDITOR"}` | `OWNER` |
+| `DELETE` | `/api/documents/{id}/shares/{userId}` | Revoke access or leave shared doc | Path parameters `{id}`, `{userId}` | `OWNER` (or caller's own `{userId}`) |
+
+---
+
+## AI Service Integration Contract
+
+When `AI_ENABLED=true`, the Spring Boot backend communicates asynchronously with an external Python microservice over HTTP.
+
+### HTTP Request Contract
+
+- **Endpoint**: `POST {AI_SERVICE_URL}/api/v1/analyze`
+- **Header**: `X-API-Key: <AI_SERVICE_API_KEY>`
+- **Payload**: `multipart/form-data`
+  - `file`: Raw document binary bytes
+  - `fileName`: Original file name string
+  - `mimeType`: Mime type string (e.g. `application/pdf`)
+
+### Expected JSON Response (`200 OK`)
+
+```json
+{
+  "category": "Financial Statement",
+  "keywords": [
+    { "keyword": "balance sheet", "score": 0.95 },
+    { "keyword": "revenue", "score": 0.88 }
+  ]
+}
+```
+
+- **Retry Policy**: 5xx server errors and network timeouts are retried up to 3 times with backoff. 4xx errors are treated as unrecoverable errors.

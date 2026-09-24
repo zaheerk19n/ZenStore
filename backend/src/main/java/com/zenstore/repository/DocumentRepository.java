@@ -2,6 +2,7 @@ package com.zenstore.repository;
 
 import com.zenstore.entity.Document;
 import com.zenstore.enums.DocumentStatus;
+import com.zenstore.dto.CategoryCount;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +30,80 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 
     List<Document> findByStatus(
             DocumentStatus status
+    );
+
+    boolean existsByFolderId(UUID folderId);
+
+    /**
+     * One query behind every listing and search.
+     *
+     * folderMode:
+     * 0 = any folder
+     * 1 = top level only
+     * 2 = the folder given in folderId
+     *
+     * A folder filter only matches the caller's own documents.
+     */
+    @Query("""
+            select d from Document d
+            where ((:includeOwned = true and d.ownerId = :userId)
+                   or (:includeShared = true and exists (
+                        select 1 from DocumentPermission p
+                        where p.documentId = d.id
+                          and p.userId = :userId
+                   )))
+              and (:folderMode = 0
+                   or (d.ownerId = :userId
+                       and ((:folderMode = 1 and d.folderId is null)
+                            or (:folderMode = 2 and d.folderId = :folderId))))
+              and (:filterCategory = false
+                   or lower(d.category) = :category)
+              and (:filterText = false
+                   or lower(d.name) like :pattern escape '!'
+                   or lower(d.category) like :pattern escape '!'
+                   or exists (
+                        select 1 from DocumentKeyword k
+                        where k.documentId = d.id
+                          and lower(k.keyword) like :pattern escape '!'
+                   ))
+            """)
+    Page<Document> search(
+            @Param("userId") UUID userId,
+            @Param("includeOwned") boolean includeOwned,
+            @Param("includeShared") boolean includeShared,
+            @Param("folderMode") int folderMode,
+            @Param("folderId") UUID folderId,
+            @Param("filterCategory") boolean filterCategory,
+            @Param("category") String category,
+            @Param("filterText") boolean filterText,
+            @Param("pattern") String pattern,
+            Pageable pageable
+    );
+
+    /**
+     * Categories across everything the caller can see,
+     * most common first.
+     */
+    @Query("""
+            select new com.zenstore.dto.CategoryCount(
+                d.category,
+                count(d)
+            )
+            from Document d
+            where d.category is not null
+              and (
+                   d.ownerId = :userId
+                   or exists (
+                        select 1 from DocumentPermission p
+                        where p.documentId = d.id
+                          and p.userId = :userId
+                   )
+              )
+            group by d.category
+            order by count(d) desc
+            """)
+    List<CategoryCount> categoryCounts(
+            @Param("userId") UUID userId
     );
 
     /**
@@ -71,9 +147,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     /**
      * Atomically moves a document into PROCESSING only if
      * it is not already PROCESSING.
-     *
-     * This prevents duplicate AI jobs from processing
-     * the same document concurrently.
      */
     @Modifying
     @Transactional
