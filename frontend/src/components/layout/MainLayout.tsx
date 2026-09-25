@@ -1,21 +1,10 @@
 import { useState } from "react";
+import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
-import {
-  Upload,
-  Sparkles,
-  X,
-  FileText,
-  Grid,
-  List,
-  Plus,
-} from "lucide-react";
+import { Upload, Sparkles, X, FileText, Grid, List, Plus } from "lucide-react";
 
-interface MainLayoutProps {
-  children?: React.ReactNode;
-}
-
-export default function MainLayout({ children }: MainLayoutProps) {
+export default function MainLayout() {
   const [activeSection, setActiveSection] = useState<string>("all-files");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -34,9 +23,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     setSelectedTag(tag);
   };
 
-  const handleCreateFolder = (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleCreateFolder = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const folderName = newFolderName.trim();
@@ -75,9 +62,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           onSelectSection={handleSelectSection}
           onSelectTag={handleSelectTag}
           onCreateFolderClick={() => setIsFolderModalOpen(true)}
-          onUpgradeClick={() =>
-            alert("Storage upgrade requested.")
-          }
+          onUpgradeClick={() => alert("Storage upgrade requested.")}
         />
 
         {/* CONTENT */}
@@ -154,33 +139,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
           </div>
 
           {/* PAGE CONTENT */}
+
           <div className="min-h-[60vh]">
-            {children ? (
-              children
-            ) : (
-              <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/50 p-12 text-center">
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
-                  <FileText className="h-6 w-6" />
-                </div>
-
-                <h3 className="text-base font-semibold text-slate-800">
-                  No documents displayed
-                </h3>
-
-                <p className="mx-auto mt-1 mb-4 max-w-sm text-xs text-slate-500">
-                  Upload your first file to test Cloudinary storage and
-                  automated FastAPI keyword categorization.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => setIsUploadModalOpen(true)}
-                  className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
-                >
-                  Upload Document
-                </button>
-              </div>
-            )}
+            <Outlet />
           </div>
         </main>
       </div>
@@ -203,10 +164,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
               </button>
             </div>
 
-            <form
-              onSubmit={handleCreateFolder}
-              className="mt-4 space-y-4"
-            >
+            <form onSubmit={handleCreateFolder} className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Folder Name
@@ -215,9 +173,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 <input
                   type="text"
                   value={newFolderName}
-                  onChange={(event) =>
-                    setNewFolderName(event.target.value)
-                  }
+                  onChange={(event) => setNewFolderName(event.target.value)}
                   placeholder="e.g., Financial Reports 2026"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   autoFocus
@@ -276,9 +232,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
               <p className="text-sm font-semibold text-slate-800">
                 Drag and drop files here, or{" "}
-                <span className="text-teal-700 underline">
-                  browse
-                </span>
+                <span className="text-teal-700 underline">browse</span>
               </p>
 
               <p className="mt-1 text-xs text-slate-500">
@@ -290,8 +244,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
               <Sparkles className="h-4 w-4 shrink-0 text-teal-600" />
 
               <span>
-                Uploaded files will automatically trigger background
-                FastAPI extraction for categories and tags.
+                Uploaded files will automatically trigger background FastAPI
+                extraction for categories and tags.
               </span>
             </div>
 

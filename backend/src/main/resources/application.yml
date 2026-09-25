@@ -10,11 +10,11 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update   # dev only; switch to Flyway migrations before production
+      ddl-auto: update
     open-in-view: false
   servlet:
     multipart:
-      max-file-size: 10MB      # Cloudinary's free plan also caps individual file size
+      max-file-size: 10MB
       max-request-size: 11MB
 
 server:
@@ -22,24 +22,34 @@ server:
 
 app:
   jwt:
-    # Base64-encoded, at least 32 bytes. DEV DEFAULT ONLY - override JWT_SECRET in any real environment.
     secret: ${JWT_SECRET:w4FK2w7VjV6jFpLbqiewP6mZqMVNERjEPHRWYPpzRtc=}
     access-token-minutes: 15
     refresh-token-days: 7
+
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+
   cookie:
-    secure: ${COOKIE_SECURE:false}       # true in production (HTTPS)
-    same-site: ${COOKIE_SAMESITE:Lax}    # use None + secure=true if frontend and API are on different sites
+    secure: ${COOKIE_SECURE:false}
+    same-site: ${COOKIE_SAMESITE:Lax}
+
   cloudinary:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}
     api-key: ${CLOUDINARY_API_KEY:}
     api-secret: ${CLOUDINARY_API_SECRET:}
 
   ai:
-    # Off by default so the backend runs without the Python service. Set AI_ENABLED=true once it is up.
     enabled: ${AI_ENABLED:false}
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
-    api-key: ${AI_SERVICE_API_KEY:dev-only-change-me}   # sent as X-API-Key; the Python service must check it
-    read-timeout-seconds: 120    # the first request may be slow while models load
+    api-key: ${AI_SERVICE_API_KEY:dev-only-change-me}
+    read-timeout-seconds: 120
     max-attempts: 3
+
+  documents:
+    max-versions: 5
+
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    login-per-minute: 10
+    register-per-hour: 5
+    refresh-per-minute: 30
