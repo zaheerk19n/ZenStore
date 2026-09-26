@@ -72,39 +72,79 @@ public class CloudinaryStorageService {
         }
     }
 
-    /** Opens the original file from Cloudinary. The caller must close the stream. */
     public OpenedAsset open(String publicId, String resourceType) {
-        ensureConfigured();
+    ensureConfigured();
+
+    try {
         String url = cloudinary.url()
                 .resourceType(resourceType)
                 .type(DELIVERY_TYPE)
                 .signed(true)
                 .secure(true)
                 .generate(publicId);
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(30))
-                    .GET()
-                    .build();
-            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() != 200) {
-                try (InputStream ignored = response.body()) {
-                    // closed immediately; we only needed the status
-                }
-                log.error("Cloudinary returned HTTP {} for {} ({})", response.statusCode(), publicId, resourceType);
-                throw new ApiException(HttpStatus.BAD_GATEWAY, "Could not retrieve the file from storage");
-            }
-            long length = response.headers().firstValueAsLong("Content-Length").orElse(-1);
-            return new OpenedAsset(response.body(), length);
-        } catch (IOException e) {
-            log.error("Cloudinary fetch failed for {}", publicId, e);
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Could not retrieve the file from storage");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Could not retrieve the file from storage");
-        }
-    }
 
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .GET()
+                .build();
+
+        HttpResponse<InputStream> response =
+                http.send(
+                        request,
+                        HttpResponse.BodyHandlers.ofInputStream()
+                );
+
+        if (response.statusCode() != 200) {
+            String cloudinaryError = response.headers()
+                    .firstValue("X-Cld-Error")
+                    .orElse("unknown");
+
+            try (InputStream ignored = response.body()) {
+                // close failed response
+            }
+
+            log.error(
+                    "Cloudinary returned HTTP {} for {} ({}) - X-Cld-Error: {}",
+                    response.statusCode(),
+                    publicId,
+                    resourceType,
+                    cloudinaryError
+            );
+
+            throw new ApiException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Could not retrieve the file from storage"
+            );
+        }
+
+        long length = response.headers()
+                .firstValueAsLong("Content-Length")
+                .orElse(-1);
+
+        return new OpenedAsset(response.body(), length);
+
+    } catch (IOException e) {
+        log.error(
+                "Cloudinary fetch failed for {} ({})",
+                publicId,
+                resourceType,
+                e
+        );
+
+        throw new ApiException(
+                HttpStatus.BAD_GATEWAY,
+                "Could not retrieve the file from storage"
+        );
+
+    } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+
+        throw new ApiException(
+                HttpStatus.BAD_GATEWAY,
+                "Could not retrieve the file from storage"
+        );
+    }
+}
     /** Best effort: a failure leaves an orphaned asset, which is logged but never surfaced to the user. */
     public void deleteQuietly(String publicId, String resourceType) {
         if (!configured) {
