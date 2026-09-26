@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Folder,
   FileText,
@@ -11,6 +11,19 @@ import {
   ChevronLeft,
   Plus,
 } from "lucide-react";
+
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+
+import {
+  fetchRootFolders,
+  setActiveFolder,
+} from "../../redux/features/folders/folderSlice";
+
+import {
+  selectFolders,
+  selectActiveFolderId,
+  selectFoldersLoading,
+} from "../../redux/features/folders/folderSelectors";
 
 export interface SidebarProps {
   activeSection: string;
@@ -38,9 +51,23 @@ export default function Sidebar({
   onUpgradeClick,
   onCreateFolderClick,
 }: SidebarProps) {
+  const dispatch = useAppDispatch();
+
+  const folders = useAppSelector(selectFolders);
+  const activeFolderId = useAppSelector(selectActiveFolderId);
+  const foldersLoading = useAppSelector(selectFoldersLoading);
+
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isFoldersOpen, setIsFoldersOpen] = useState(true);
   const [isTagsOpen, setIsTagsOpen] = useState(true);
+
+  // ---------------------------------------------------------
+  // LOAD ROOT FOLDERS
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    dispatch(fetchRootFolders());
+  }, [dispatch]);
 
   const primaryNav: NavItem[] = [
     {
@@ -89,28 +116,19 @@ export default function Sidebar({
     },
   ];
 
-  const userFolders = [
-    {
-      id: "f-1",
-      name: "Work Projects",
-    },
-    {
-      id: "f-2",
-      name: "Financial Records",
-    },
-    {
-      id: "f-3",
-      name: "Personal Vault",
-    },
-  ];
-
   const storagePercentage =
     storageTotalMB > 0
-      ? Math.min(
-          100,
-          Math.round((storageUsedMB / storageTotalMB) * 100)
-        )
+      ? Math.min(100, Math.round((storageUsedMB / storageTotalMB) * 100))
       : 0;
+
+  // ---------------------------------------------------------
+  // FOLDER CLICK
+  // ---------------------------------------------------------
+
+  const handleFolderClick = (folderId: string) => {
+    dispatch(setActiveFolder(folderId));
+    onSelectSection(folderId);
+  };
 
   return (
     <aside
@@ -144,7 +162,10 @@ export default function Sidebar({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectSection(item.id)}
+                onClick={() => {
+                  dispatch(setActiveFolder(null));
+                  onSelectSection(item.id);
+                }}
                 title={isCollapsed ? item.label : undefined}
                 className={`group flex w-full items-center rounded-lg transition-all duration-150 ${
                   isCollapsed
@@ -232,39 +253,53 @@ export default function Sidebar({
 
           {(isFoldersOpen || isCollapsed) && (
             <div className="space-y-0.5">
-              {userFolders.map((folder) => {
-                const isActive = activeSection === folder.id;
+              {foldersLoading
+                ? !isCollapsed && (
+                    <div className="px-3 py-2 text-xs text-slate-400">
+                      Loading folders...
+                    </div>
+                  )
+                : folders.length === 0
+                  ? !isCollapsed && (
+                      <div className="px-3 py-2 text-xs text-slate-400">
+                        No folders yet
+                      </div>
+                    )
+                  : folders.map((folder) => {
+                      const isActive =
+                        activeFolderId === folder.id ||
+                        activeSection === folder.id;
 
-                return (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    onClick={() => onSelectSection(folder.id)}
-                    title={isCollapsed ? folder.name : undefined}
-                    className={`flex w-full items-center rounded-lg transition-colors ${
-                      isCollapsed
-                        ? "justify-center px-2 py-2.5"
-                        : "gap-3 px-3 py-2"
-                    } ${
-                      isActive
-                        ? "bg-teal-50 text-teal-800"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                    }`}
-                  >
-                    <Folder
-                      className={`h-[17px] w-[17px] shrink-0 ${
-                        isActive ? "text-teal-600" : "text-slate-400"
-                      }`}
-                    />
+                      return (
+                        <button
+                          key={folder.id}
+                          type="button"
+                          onClick={() => handleFolderClick(folder.id)}
+                          title={isCollapsed ? folder.name : undefined}
+                          className={`flex w-full items-center rounded-lg transition-colors ${
+                            isCollapsed
+                              ? "justify-center px-2 py-2.5"
+                              : "gap-3 px-3 py-2"
+                          } ${
+                            isActive
+                              ? "bg-teal-50 text-teal-800"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          }`}
+                        >
+                          <Folder
+                            className={`h-[17px] w-[17px] shrink-0 ${
+                              isActive ? "text-teal-600" : "text-slate-400"
+                            }`}
+                          />
 
-                    {!isCollapsed && (
-                      <span className="truncate text-sm">
-                        {folder.name}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                          {!isCollapsed && (
+                            <span className="truncate text-sm">
+                              {folder.name}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
             </div>
           )}
         </section>
@@ -315,9 +350,7 @@ export default function Sidebar({
                     />
 
                     {!isCollapsed && (
-                      <span className="truncate text-sm">
-                        {category.name}
-                      </span>
+                      <span className="truncate text-sm">{category.name}</span>
                     )}
                   </div>
 
@@ -355,7 +388,9 @@ export default function Sidebar({
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full bg-teal-700 transition-all duration-500"
-                style={{ width: `${storagePercentage}%` }}
+                style={{
+                  width: `${storagePercentage}%`,
+                }}
               />
             </div>
 

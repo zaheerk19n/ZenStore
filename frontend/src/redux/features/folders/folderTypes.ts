@@ -21,10 +21,11 @@ export interface MoveFolderRequest {
 
 export interface FolderState {
   folders: Folder[];
+  currentFolderChildren: Folder[];
   activeFolderId: string | null;
   breadcrumb: Folder[];
-
   loading: boolean;
+  childrenLoading: boolean;
   creating: boolean;
   updating: boolean;
   deleting: boolean;

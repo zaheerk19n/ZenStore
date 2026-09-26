@@ -2,17 +2,48 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
-import { Upload, Sparkles, X, FileText, Grid, List, Plus } from "lucide-react";
+
+import { X, Grid, List, Plus } from "lucide-react";
+
+import ToastContainer from "../ui/ToastContainer";
+
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { selectToasts } from "../../redux/features/toast/toastSelectors";
+import { removeToast } from "../../redux/features/toast/toastSlice";
+import CreateFolderModal from "../folders/CreateFolderModal";
+import UploadDocumentModal from "../documents/UploadDocumentModal";
+
+import { selectActiveFolderId } from "../../redux/features/folders/folderSelectors";
 
 export default function MainLayout() {
-  const [activeSection, setActiveSection] = useState<string>("all-files");
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const dispatch = useAppDispatch();
 
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
+  const toasts = useAppSelector(selectToasts);
+
+  const handleCloseToast = (id: string) => {
+    dispatch(removeToast(id));
+  };
+
+  const [activeSection, setActiveSection] =
+    useState<string>("all-files");
+
+  const [selectedTag, setSelectedTag] =
+    useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] =
+    useState<string>("");
+
+  const [viewMode, setViewMode] =
+    useState<"grid" | "list">("grid");
+
+  const [isUploadModalOpen, setIsUploadModalOpen] =
+    useState(false);
+
+  const [isFolderModalOpen, setIsFolderModalOpen] =
+    useState(false);
+
+  const activeFolderId =
+    useAppSelector(selectActiveFolderId);
 
   const handleSelectSection = (sectionId: string) => {
     setActiveSection(sectionId);
@@ -21,23 +52,6 @@ export default function MainLayout() {
 
   const handleSelectTag = (tag: string) => {
     setSelectedTag(tag);
-  };
-
-  const handleCreateFolder = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const folderName = newFolderName.trim();
-
-    if (!folderName) {
-      return;
-    }
-
-    // TODO: Connect with Spring Boot API
-    // POST /api/v1/folders
-    console.log("Creating folder:", folderName);
-
-    setNewFolderName("");
-    setIsFolderModalOpen(false);
   };
 
   const handleLogout = () => {
@@ -61,8 +75,12 @@ export default function MainLayout() {
           activeSection={activeSection}
           onSelectSection={handleSelectSection}
           onSelectTag={handleSelectTag}
-          onCreateFolderClick={() => setIsFolderModalOpen(true)}
-          onUpgradeClick={() => alert("Storage upgrade requested.")}
+          onCreateFolderClick={() =>
+            setIsFolderModalOpen(true)
+          }
+          onUpgradeClick={() =>
+            alert("Storage upgrade requested.")
+          }
         />
 
         {/* CONTENT */}
@@ -139,7 +157,6 @@ export default function MainLayout() {
           </div>
 
           {/* PAGE CONTENT */}
-
           <div className="min-h-[60vh]">
             <Outlet />
           </div>
@@ -147,120 +164,23 @@ export default function MainLayout() {
       </div>
 
       {/* CREATE FOLDER MODAL */}
-      {isFolderModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-serif text-lg font-bold text-slate-900">
-                New Folder
-              </h3>
+      <CreateFolderModal
+        isOpen={isFolderModalOpen}
+        onClose={() => setIsFolderModalOpen(false)}
+      />
 
-              <button
-                type="button"
-                onClick={() => setIsFolderModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      {/* UPLOAD DOCUMENT MODAL */}
+      <UploadDocumentModal
+        isOpen={isUploadModalOpen}
+        activeFolderId={activeFolderId}
+        onClose={() => setIsUploadModalOpen(false)}
+      />
 
-            <form onSubmit={handleCreateFolder} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Folder Name
-                </label>
-
-                <input
-                  type="text"
-                  value={newFolderName}
-                  onChange={(event) => setNewFolderName(event.target.value)}
-                  placeholder="e.g., Financial Reports 2026"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  autoFocus
-                  required
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewFolderName("");
-                    setIsFolderModalOpen(false);
-                  }}
-                  className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
-                >
-                  Create Directory
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* UPLOAD MODAL */}
-      {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-100 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Upload className="h-5 w-5 text-teal-700" />
-
-                <h3 className="font-serif text-lg font-bold text-slate-900">
-                  Upload to Zen Store
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsUploadModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="group mt-4 cursor-pointer rounded-2xl border-2 border-dashed border-teal-200 bg-teal-50/40 p-8 text-center transition-colors hover:bg-teal-50">
-              <Upload className="mx-auto mb-2 h-8 w-8 text-teal-600 transition-transform group-hover:-translate-y-1" />
-
-              <p className="text-sm font-semibold text-slate-800">
-                Drag and drop files here, or{" "}
-                <span className="text-teal-700 underline">browse</span>
-              </p>
-
-              <p className="mt-1 text-xs text-slate-500">
-                Supports PDF, DOCX, TXT, images up to 10 MB.
-              </p>
-            </div>
-
-            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-slate-200/60 bg-slate-50 p-3 text-xs text-slate-600">
-              <Sparkles className="h-4 w-4 shrink-0 text-teal-600" />
-
-              <span>
-                Uploaded files will automatically trigger background FastAPI
-                extraction for categories and tags.
-              </span>
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setIsUploadModalOpen(false)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* GLOBAL TOASTS */}
+      <ToastContainer
+        toasts={toasts}
+        onClose={handleCloseToast}
+      />
     </div>
   );
 }

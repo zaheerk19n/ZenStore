@@ -4,15 +4,20 @@ import type { RootState } from "../../store";
 // FOLDER STATE
 // ---------------------------------------------------------
 
-export const selectFolderState = (state: RootState) =>
-  state.folders;
+export const selectFolderState = (state: RootState) => state.folders;
 
 // ---------------------------------------------------------
-// FOLDERS
+// ROOT FOLDERS
 // ---------------------------------------------------------
 
-export const selectFolders = (state: RootState) =>
-  state.folders.folders;
+export const selectFolders = (state: RootState) => state.folders.folders;
+
+// ---------------------------------------------------------
+// CURRENT FOLDER CHILDREN
+// ---------------------------------------------------------
+
+export const selectCurrentFolderChildren = (state: RootState) =>
+  state.folders.currentFolderChildren;
 
 // ---------------------------------------------------------
 // ACTIVE FOLDER
@@ -25,34 +30,29 @@ export const selectActiveFolderId = (state: RootState) =>
 // BREADCRUMB
 // ---------------------------------------------------------
 
-export const selectFolderBreadcrumb = (
-  state: RootState
-) => state.folders.breadcrumb;
+export const selectFolderBreadcrumb = (state: RootState) =>
+  state.folders.breadcrumb;
 
 // ---------------------------------------------------------
 // LOADING STATES
 // ---------------------------------------------------------
 
-export const selectFoldersLoading = (
-  state: RootState
-) => state.folders.loading;
+export const selectFoldersLoading = (state: RootState) => state.folders.loading;
 
-export const selectFolderCreating = (
-  state: RootState
-) => state.folders.creating;
+export const selectFolderChildrenLoading = (state: RootState) =>
+  state.folders.childrenLoading;
 
-export const selectFolderUpdating = (
-  state: RootState
-) => state.folders.updating;
+export const selectFolderCreating = (state: RootState) =>
+  state.folders.creating;
 
-export const selectFolderDeleting = (
-  state: RootState
-) => state.folders.deleting;
+export const selectFolderUpdating = (state: RootState) =>
+  state.folders.updating;
+
+export const selectFolderDeleting = (state: RootState) =>
+  state.folders.deleting;
 
 // ---------------------------------------------------------
 // ERROR
 // ---------------------------------------------------------
 
-export const selectFolderError = (
-  state: RootState
-) => state.folders.error;
+export const selectFolderError = (state: RootState) => state.folders.error;
