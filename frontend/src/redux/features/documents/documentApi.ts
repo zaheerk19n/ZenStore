@@ -1,6 +1,7 @@
 import { api } from "../../../services/api";
 
 import type {
+  CategoryCount,
   Document,
   DocumentSearchScope,
   MoveDocumentRequest,
@@ -123,6 +124,18 @@ export const getDocumentContentApi = async (
       },
       responseType: "blob",
     },
+  );
+
+  return response.data;
+};
+
+// -------------------------------------------------------------------------
+// CATEGORIES
+// -------------------------------------------------------------------------
+
+export const getDocumentCategoriesApi = async (): Promise<CategoryCount[]> => {
+  const response = await api.get<CategoryCount[]>(
+    "/api/documents/categories",
   );
 
   return response.data;

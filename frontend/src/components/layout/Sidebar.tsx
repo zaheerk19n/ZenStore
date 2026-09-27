@@ -14,6 +14,13 @@ import {
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 
+import { fetchDocumentCategories } from "../../redux/features/documents/documentSlice";
+
+import {
+  selectDocumentCategories,
+  selectDocumentCategoriesLoading,
+} from "../../redux/features/documents/documentSelectors";
+
 import {
   fetchRootFolders,
   setActiveFolder,
@@ -57,6 +64,9 @@ export default function Sidebar({
   const activeFolderId = useAppSelector(selectActiveFolderId);
   const foldersLoading = useAppSelector(selectFoldersLoading);
 
+  const categories = useAppSelector(selectDocumentCategories);
+  const categoriesLoading = useAppSelector(selectDocumentCategoriesLoading);
+
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isFoldersOpen, setIsFoldersOpen] = useState(true);
   const [isTagsOpen, setIsTagsOpen] = useState(true);
@@ -67,6 +77,10 @@ export default function Sidebar({
 
   useEffect(() => {
     dispatch(fetchRootFolders());
+  }, [dispatch]);
+
+  useEffect(() => {
+    dispatch(fetchDocumentCategories());
   }, [dispatch]);
 
   const primaryNav: NavItem[] = [
@@ -93,27 +107,13 @@ export default function Sidebar({
     },
   ];
 
-  const aiCategories = [
-    {
-      name: "Invoices",
-      count: 12,
-      color: "bg-emerald-500",
-    },
-    {
-      name: "Resumes",
-      count: 8,
-      color: "bg-teal-500",
-    },
-    {
-      name: "Legal Docs",
-      count: 4,
-      color: "bg-indigo-500",
-    },
-    {
-      name: "Academic",
-      count: 19,
-      color: "bg-sky-500",
-    },
+  const categoryColors = [
+    "bg-emerald-500",
+    "bg-teal-500",
+    "bg-indigo-500",
+    "bg-sky-500",
+    "bg-violet-500",
+    "bg-amber-500",
   ];
 
   const storagePercentage =
@@ -332,35 +332,51 @@ export default function Sidebar({
 
           {(isTagsOpen || isCollapsed) && (
             <div className="space-y-0.5">
-              {aiCategories.map((category) => (
-                <button
-                  key={category.name}
-                  type="button"
-                  onClick={() => onSelectTag?.(category.name)}
-                  title={isCollapsed ? category.name : undefined}
-                  className={`flex w-full items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${
-                    isCollapsed
-                      ? "justify-center px-2 py-2.5"
-                      : "justify-between px-3 py-2"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${category.color}`}
-                    />
+              {categoriesLoading
+                ? !isCollapsed && (
+                    <div className="px-3 py-2 text-xs text-slate-400">
+                      Loading categories...
+                    </div>
+                  )
+                : categories.length === 0
+                  ? !isCollapsed && (
+                      <div className="px-3 py-2 text-xs text-slate-400">
+                        No categories yet
+                      </div>
+                    )
+                  : categories.map((category, index) => (
+                      <button
+                        key={category.category}
+                        type="button"
+                        onClick={() => onSelectTag?.(category.category)}
+                        title={isCollapsed ? category.category : undefined}
+                        className={`flex w-full items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${
+                          isCollapsed
+                            ? "justify-center px-2 py-2.5"
+                            : "justify-between px-3 py-2"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              categoryColors[index % categoryColors.length]
+                            }`}
+                          />
 
-                    {!isCollapsed && (
-                      <span className="truncate text-sm">{category.name}</span>
-                    )}
-                  </div>
+                          {!isCollapsed && (
+                            <span className="truncate text-sm">
+                              {category.category}
+                            </span>
+                          )}
+                        </div>
 
-                  {!isCollapsed && (
-                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                      {category.count}
-                    </span>
-                  )}
-                </button>
-              ))}
+                        {!isCollapsed && (
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
+                            {category.count}
+                          </span>
+                        )}
+                      </button>
+                    ))}
             </div>
           )}
         </section>

@@ -54,13 +54,20 @@ export interface DocumentSearchState {
 
 export interface DocumentState {
   documents: Document[];
-
   loading: boolean;
   uploading: boolean;
   renaming: boolean;
   moving: boolean;
 
+  categories: CategoryCount[];
+  categoriesLoading: boolean;
+
   search: DocumentSearchState;
 
   error: string | null;
+}
+
+export interface CategoryCount {
+  category: string;
+  count: number;
 }

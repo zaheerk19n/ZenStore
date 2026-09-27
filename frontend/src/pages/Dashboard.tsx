@@ -60,12 +60,12 @@ import type {
 interface DashboardProps {
   viewMode?: "grid" | "list";
   activeSection?: string;
-  selectedTag?: string | null;
 }
 
 interface DashboardOutletContext {
   searchQuery: string;
   searchScope: DocumentSearchScope;
+  selectedTag: string | null;
 }
 
 const getDocumentIcon = (mimeType: string) => {
@@ -169,11 +169,10 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
 const Dashboard = ({
   viewMode = "grid",
   activeSection = "all-files",
-  selectedTag = null,
 }: DashboardProps) => {
   const dispatch = useAppDispatch();
 
-  const { searchQuery, searchScope } =
+  const { searchQuery, searchScope, selectedTag } =
     useOutletContext<DashboardOutletContext>();
 
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(

@@ -158,6 +158,7 @@ export default function MainLayout() {
               context={{
                 searchQuery,
                 searchScope,
+                selectedTag,
               }}
             />
           </div>
