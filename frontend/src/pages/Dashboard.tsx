@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 
 import {
   FileText,
@@ -31,13 +32,17 @@ import {
   selectFolderBreadcrumb,
 } from "../redux/features/folders/folderSelectors";
 
-import { fetchDocuments } from "../redux/features/documents/documentSlice";
+import {
+  fetchDocuments,
+  searchDocuments,
+} from "../redux/features/documents/documentSlice";
 
 import { getDocumentContentApi } from "../redux/features/documents/documentApi";
 
 import {
   selectDocuments,
   selectDocumentsLoading,
+  selectDocumentSearch,
 } from "../redux/features/documents/documentSelectors";
 
 import FolderCard from "../components/folders/FolderCard";
@@ -47,13 +52,20 @@ import MoveFolderModal from "../components/folders/MoveFolderModal";
 import DeleteFolderModal from "../components/folders/DeleteFolderModal";
 import DocumentActionMenu from "../components/documents/DocumentActionMenu";
 
-import type { Document } from "../redux/features/documents/documentTypes";
+import type {
+  Document,
+  DocumentSearchScope,
+} from "../redux/features/documents/documentTypes";
 
 interface DashboardProps {
   viewMode?: "grid" | "list";
-  searchQuery?: string;
   activeSection?: string;
   selectedTag?: string | null;
+}
+
+interface DashboardOutletContext {
+  searchQuery: string;
+  searchScope: DocumentSearchScope;
 }
 
 const getDocumentIcon = (mimeType: string) => {
@@ -156,11 +168,13 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
 
 const Dashboard = ({
   viewMode = "grid",
-  searchQuery = "",
   activeSection = "all-files",
   selectedTag = null,
 }: DashboardProps) => {
   const dispatch = useAppDispatch();
+
+  const { searchQuery, searchScope } =
+    useOutletContext<DashboardOutletContext>();
 
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
     null,
@@ -175,6 +189,7 @@ const Dashboard = ({
 
   const documents = useAppSelector(selectDocuments);
   const documentsLoading = useAppSelector(selectDocumentsLoading);
+  const documentSearch = useAppSelector(selectDocumentSearch);
 
   // -------------------------------------------------------------------------
   // FOLDER ACTION MODALS
@@ -204,8 +219,29 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   useEffect(() => {
+    const normalizedQuery = searchQuery.trim();
+
+    const isSearching =
+      normalizedQuery.length > 0 ||
+      selectedTag !== null ||
+      searchScope !== "ALL";
+
+    if (isSearching) {
+      dispatch(
+        searchDocuments({
+          query: normalizedQuery,
+          category: selectedTag,
+          scope: searchScope,
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
+
     dispatch(fetchDocuments(activeFolderId));
-  }, [activeFolderId, dispatch]);
+  }, [activeFolderId, searchQuery, selectedTag, searchScope, dispatch]);
 
   // -------------------------------------------------------------------------
   // ACTIVE FOLDER
@@ -240,7 +276,26 @@ const Dashboard = ({
       await dispatch(fetchRootFolders());
     }
 
-    await dispatch(fetchDocuments(activeFolderId));
+    const normalizedQuery = searchQuery.trim();
+
+    const isSearching =
+      normalizedQuery.length > 0 ||
+      selectedTag !== null ||
+      searchScope !== "ALL";
+
+    if (isSearching) {
+      await dispatch(
+        searchDocuments({
+          query: normalizedQuery,
+          category: selectedTag,
+          scope: searchScope,
+          page: documentSearch.page,
+          size: documentSearch.size,
+        }),
+      );
+    } else {
+      await dispatch(fetchDocuments(activeFolderId));
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -355,21 +410,7 @@ const Dashboard = ({
   // DOCUMENT FILTERING
   // -------------------------------------------------------------------------
 
-  const filteredDocuments = documents.filter((document) => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-
-    const matchesSearch =
-      !normalizedQuery ||
-      document.name.toLowerCase().includes(normalizedQuery) ||
-      (document.category ?? "").toLowerCase().includes(normalizedQuery) ||
-      document.mimeType.toLowerCase().includes(normalizedQuery);
-
-    const matchesTag =
-      !selectedTag ||
-      (document.category ?? "").toLowerCase() === selectedTag.toLowerCase();
-
-    return matchesSearch && matchesTag;
-  });
+  const filteredDocuments = documents;
 
   // -------------------------------------------------------------------------
   // PAGE TITLE
@@ -518,15 +559,20 @@ const Dashboard = ({
     );
   };
 
-  const contentLoading = childrenLoading || documentsLoading;
+  const contentLoading =
+    childrenLoading || documentsLoading || documentSearch.searching;
 
-  const hasFolders = currentFolderChildren.length > 0;
+  const isSearching =
+    searchQuery.trim().length > 0 ||
+    selectedTag !== null ||
+    searchScope !== "ALL";
+
+  const hasFolders = !isSearching && currentFolderChildren.length > 0;
   const hasDocuments = filteredDocuments.length > 0;
 
   const hasContent = hasFolders || hasDocuments;
 
-  const hasSearchOrFilter =
-    searchQuery.trim().length > 0 || selectedTag !== null;
+  const hasSearchOrFilter = isSearching;
 
   return (
     <div className="space-y-6">
@@ -700,7 +746,7 @@ const Dashboard = ({
         ) : (
           <>
             {/* FOLDERS */}
-            {currentFolderChildren.length > 0 && (
+            {!isSearching && currentFolderChildren.length > 0 && (
               <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {currentFolderChildren.map((folder) => (
                   <FolderCard
@@ -719,7 +765,7 @@ const Dashboard = ({
             {/* DOCUMENTS */}
             {filteredDocuments.length > 0 && (
               <>
-                {currentFolderChildren.length > 0 && (
+                {!isSearching && currentFolderChildren.length > 0 && (
                   <div className="border-t border-slate-100" />
                 )}
 

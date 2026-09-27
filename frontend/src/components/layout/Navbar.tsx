@@ -19,6 +19,8 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { logout } from "../../redux/features/auth/authSlice";
 import { selectUser } from "../../redux/features/auth/authSelectors";
 
+import type { DocumentSearchScope } from "../../redux/features/documents/documentTypes";
+
 interface UserProfile {
   name: string;
   email: string;
@@ -28,7 +30,10 @@ interface UserProfile {
 
 interface NavbarProps {
   user?: UserProfile;
+  searchQuery?: string;
+  searchScope?: DocumentSearchScope;
   onSearch?: (query: string) => void;
+  onSearchScopeChange?: (scope: DocumentSearchScope) => void;
   onUploadClick?: () => void;
   onCreateFolderClick?: () => void;
   onLogout?: () => void;
@@ -36,7 +41,10 @@ interface NavbarProps {
 
 export default function Navbar({
   user: propUser,
+  searchQuery: propSearchQuery = "",
+  searchScope: propSearchScope = "ALL",
   onSearch,
+  onSearchScopeChange,
   onUploadClick,
   onCreateFolderClick,
   onLogout: propOnLogout,
@@ -44,7 +52,6 @@ export default function Navbar({
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  // Get logged-in user from Redux store or fallback to default
   const reduxUser = useAppSelector(selectUser);
 
   const user: UserProfile = propUser || {
@@ -53,13 +60,24 @@ export default function Navbar({
     role: (reduxUser?.role as "USER" | "ADMIN") || "ADMIN",
   };
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(propSearchQuery);
+  const [searchScope, setSearchScope] =
+    useState<DocumentSearchScope>(propSearchScope);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [notificationsCount] = useState(3);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Keep local search synchronized with parent
+  useEffect(() => {
+    setSearchQuery(propSearchQuery);
+  }, [propSearchQuery]);
+
+  useEffect(() => {
+    setSearchScope(propSearchScope);
+  }, [propSearchScope]);
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -70,42 +88,63 @@ export default function Navbar({
     };
 
     document.addEventListener("mousedown", handleClickOutside);
+
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
-  // Keyboard shortcut listener for Cmd+K / Ctrl+K search focus
+  // Ctrl + K / Cmd + K
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
         searchInputRef.current?.focus();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
+
     setSearchQuery(value);
     onSearch?.(value);
   };
 
-  // Sign out handler triggering Redux auth reset
+  const handleSearchScopeChange = (
+    event: React.ChangeEvent<HTMLSelectElement>,
+  ) => {
+    const scope = event.target.value as DocumentSearchScope;
+
+    setSearchScope(scope);
+    onSearchScopeChange?.(scope);
+  };
+
   const handleSignOut = () => {
     setIsProfileMenuOpen(false);
     setIsMobileMenuOpen(false);
 
     dispatch(logout());
 
-    if (propOnLogout) {
-      propOnLogout();
-    }
+    propOnLogout?.();
 
     navigate("/login", { replace: true });
+  };
+
+  const handleUpload = () => {
+    setIsMobileMenuOpen(false);
+    onUploadClick?.();
+  };
+
+  const handleCreateFolder = () => {
+    setIsMobileMenuOpen(false);
+    onCreateFolderClick?.();
   };
 
   const initials = user.name
@@ -122,11 +161,11 @@ export default function Navbar({
         <div className="flex h-full items-center gap-4">
           {/* BRAND */}
           <div className="flex shrink-0 items-center gap-2.5">
-            <div className="w-10 h-10 p-1 rounded-xl flex items-center justify-center text-white shadow-md shadow-[#008080]/20 overflow-hidden">
-              <img src="zenstore-logo-removebg-preview.png" alt="Zen Store" />
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl p-1 text-white shadow-md shadow-[#008080]/20">
+              <img src="/zenstore-logo-removebg-preview.png" alt="Zen Store" />
             </div>
 
-            <div className="hidden sm:block leading-none">
+            <div className="hidden leading-none sm:block">
               <div className="flex items-center gap-1.5">
                 <span className="font-serif text-xl font-bold tracking-tight text-slate-900">
                   Zen Store
@@ -143,30 +182,45 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* SEARCH BAR */}
+          {/* SEARCH */}
           <div className="hidden min-w-0 flex-1 md:flex">
-            <div className="relative mx-auto w-full max-w-2xl">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative mx-auto flex w-full max-w-3xl">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder="Search documents, tags, or keywords..."
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-16 text-sm text-slate-800 placeholder-slate-400 outline-none transition-all focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-              />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={handleSearchChange}
+                  placeholder="Search documents, tags, or keywords..."
+                  className="h-10 w-full rounded-l-lg border border-r-0 border-slate-200 bg-slate-50 pl-10 pr-16 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                />
 
-              <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 shadow-sm lg:block">
-                ⌘ K
-              </kbd>
+                <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 shadow-sm lg:block">
+                  {navigator.platform.toLowerCase().includes("mac")
+                    ? "⌘ K"
+                    : "Ctrl K"}
+                </kbd>
+              </div>
+
+              <select
+                value={searchScope}
+                onChange={handleSearchScopeChange}
+                aria-label="Search scope"
+                className="h-10 rounded-r-lg border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-600 outline-none transition-colors hover:bg-slate-200 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15"
+              >
+                <option value="ALL">All</option>
+                <option value="OWNED">Owned</option>
+                <option value="SHARED">Shared</option>
+              </select>
             </div>
           </div>
 
           {/* RIGHT ACTIONS */}
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {/* AI STATUS */}
-            <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1.5">
+            <div className="hidden items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1.5 xl:flex">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-600" />
@@ -183,7 +237,7 @@ export default function Navbar({
             <button
               type="button"
               onClick={onUploadClick}
-              className="flex h-9 items-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 active:bg-teal-900 cursor-pointer"
+              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 active:bg-teal-900"
             >
               <Upload className="h-4 w-4" />
               <span className="hidden lg:inline">Upload</span>
@@ -194,7 +248,7 @@ export default function Navbar({
               type="button"
               onClick={onCreateFolderClick}
               title="Create Folder"
-              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 sm:flex cursor-pointer"
+              className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 sm:flex"
             >
               <FolderPlus className="h-4 w-4" />
             </button>
@@ -203,7 +257,7 @@ export default function Navbar({
             <button
               type="button"
               title="Notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+              className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
             >
               <Bell className="h-[18px] w-[18px]" />
 
@@ -218,12 +272,12 @@ export default function Navbar({
             {/* DIVIDER */}
             <div className="mx-1 hidden h-7 w-px bg-slate-200 sm:block" />
 
-            {/* PROFILE MENU */}
+            {/* PROFILE */}
             <div ref={menuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-                className="flex h-10 items-center gap-2 rounded-lg px-1.5 transition-colors hover:bg-slate-100 cursor-pointer"
+                onClick={() => setIsProfileMenuOpen((previous) => !previous)}
+                className="flex h-10 cursor-pointer items-center gap-2 rounded-lg px-1.5 transition-colors hover:bg-slate-100"
               >
                 {user.avatarUrl ? (
                   <img
@@ -256,8 +310,7 @@ export default function Navbar({
 
               {/* PROFILE DROPDOWN */}
               {isProfileMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg z-50">
-                  {/* User Info */}
+                <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                   <div className="border-b border-slate-100 px-4 py-3">
                     <div className="flex items-center gap-3">
                       {user.avatarUrl ? (
@@ -292,7 +345,6 @@ export default function Navbar({
                     </div>
                   </div>
 
-                  {/* Account Links */}
                   <div className="p-1.5">
                     <a
                       href="#profile"
@@ -313,12 +365,11 @@ export default function Navbar({
                     </a>
                   </div>
 
-                  {/* Logout */}
                   <div className="border-t border-slate-100 p-1.5">
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
+                      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>Sign Out</span>
@@ -328,11 +379,11 @@ export default function Navbar({
               )}
             </div>
 
-            {/* MOBILE MENU TOGGLE */}
+            {/* MOBILE TOGGLE */}
             <button
               type="button"
-              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 md:hidden cursor-pointer"
+              onClick={() => setIsMobileMenuOpen((previous) => !previous)}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 md:hidden"
               aria-label="Toggle menu"
             >
               {isMobileMenuOpen ? (
@@ -345,23 +396,36 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* MOBILE MENU DROPDOWN */}
+      {/* MOBILE MENU */}
       {isMobileMenuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-sm md:hidden">
           {/* Mobile Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder="Search documents..."
-              className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-            />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search documents..."
+                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+              />
+            </div>
+
+            <select
+              value={searchScope}
+              onChange={handleSearchScopeChange}
+              aria-label="Search scope"
+              className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+            >
+              <option value="ALL">All Documents</option>
+              <option value="OWNED">My Documents</option>
+              <option value="SHARED">Shared Documents</option>
+            </select>
           </div>
 
-          {/* Mobile User Details */}
+          {/* User */}
           <div className="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 text-xs font-bold text-white">
               {initials}
@@ -380,10 +444,7 @@ export default function Navbar({
           <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
             <button
               type="button"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                onUploadClick?.();
-              }}
+              onClick={handleUpload}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
             >
               <Upload className="h-4 w-4 text-teal-700" />
@@ -392,10 +453,7 @@ export default function Navbar({
 
             <button
               type="button"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                onCreateFolderClick?.();
-              }}
+              onClick={handleCreateFolder}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               <FolderPlus className="h-4 w-4 text-slate-500" />
@@ -437,7 +495,7 @@ export default function Navbar({
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>

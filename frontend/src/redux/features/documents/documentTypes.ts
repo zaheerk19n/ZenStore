@@ -1,6 +1,17 @@
-export type DocumentStatus = "PROCESSING" | "READY" | "FAILED";
+export type DocumentStatus =
+  | "PROCESSING"
+  | "READY"
+  | "FAILED";
 
-export type DocumentRole = "OWNER" | "EDITOR" | "VIEWER";
+export type DocumentRole =
+  | "OWNER"
+  | "EDITOR"
+  | "VIEWER";
+
+export type DocumentSearchScope =
+  | "ALL"
+  | "OWNED"
+  | "SHARED";
 
 export interface Document {
   id: string;
@@ -30,12 +41,26 @@ export interface MoveDocumentRequest {
   folderId: string | null;
 }
 
+export interface DocumentSearchState {
+  query: string;
+  category: string | null;
+  scope: DocumentSearchScope;
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  searching: boolean;
+}
+
 export interface DocumentState {
   documents: Document[];
+
   loading: boolean;
   uploading: boolean;
   renaming: boolean;
   moving: boolean;
+
+  search: DocumentSearchState;
+
   error: string | null;
 }
-

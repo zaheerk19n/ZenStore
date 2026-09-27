@@ -2,12 +2,12 @@ import { api } from "../../../services/api";
 
 import type {
   Document,
+  DocumentSearchScope,
   MoveDocumentRequest,
   RenameDocumentRequest,
   UploadDocumentRequest,
 } from "./documentTypes";
-
-interface DocumentPageResponse {
+export interface DocumentPageResponse {
   content: Document[];
   totalElements: number;
   totalPages: number;
@@ -15,8 +15,16 @@ interface DocumentPageResponse {
   size: number;
 }
 
+export interface DocumentSearchParams {
+  q?: string;
+  category?: string;
+  scope?: DocumentSearchScope;
+  page?: number;
+  size?: number;
+}
+
 export const getDocumentsApi = async (
-  folderId?: string | null
+  folderId?: string | null,
 ): Promise<Document[]> => {
   const response = await api.get<DocumentPageResponse>(
     "/api/documents",
@@ -25,14 +33,37 @@ export const getDocumentsApi = async (
         folderId !== undefined && folderId !== null
           ? { folderId }
           : { root: true },
-    }
+    },
   );
 
   return response.data.content;
 };
 
+// -------------------------------------------------------------------------
+// SEARCH
+// -------------------------------------------------------------------------
+
+export const searchDocumentsApi = async (
+  params: DocumentSearchParams,
+): Promise<DocumentPageResponse> => {
+  const response = await api.get<DocumentPageResponse>(
+    "/api/documents/search",
+    {
+      params: {
+        ...(params.q?.trim() ? { q: params.q.trim() } : {}),
+        ...(params.category ? { category: params.category } : {}),
+        scope: params.scope ?? "ALL",
+        page: params.page ?? 0,
+        size: params.size ?? 20,
+      },
+    },
+  );
+
+  return response.data;
+};
+
 export const uploadDocumentApi = async (
-  data: UploadDocumentRequest
+  data: UploadDocumentRequest,
 ): Promise<Document> => {
   const formData = new FormData();
 
@@ -44,7 +75,7 @@ export const uploadDocumentApi = async (
 
   const response = await api.post<Document>(
     "/api/documents",
-    formData
+    formData,
   );
 
   return response.data;
@@ -52,11 +83,11 @@ export const uploadDocumentApi = async (
 
 export const renameDocumentApi = async (
   documentId: string,
-  data: RenameDocumentRequest
+  data: RenameDocumentRequest,
 ): Promise<Document> => {
   const response = await api.patch<Document>(
     `/api/documents/${documentId}`,
-    data
+    data,
   );
 
   return response.data;
@@ -64,18 +95,18 @@ export const renameDocumentApi = async (
 
 export const moveDocumentApi = async (
   documentId: string,
-  data: MoveDocumentRequest
+  data: MoveDocumentRequest,
 ): Promise<Document> => {
   const response = await api.post<Document>(
     `/api/documents/${documentId}/move`,
-    data
+    data,
   );
 
   return response.data;
 };
 
 export const deleteDocumentApi = async (
-  documentId: string
+  documentId: string,
 ): Promise<void> => {
   await api.delete(`/api/documents/${documentId}`);
 };

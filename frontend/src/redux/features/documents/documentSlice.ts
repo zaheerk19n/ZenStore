@@ -8,11 +8,13 @@ import {
   getDocumentsApi,
   moveDocumentApi,
   renameDocumentApi,
+  searchDocumentsApi,
   uploadDocumentApi,
 } from "./documentApi";
 
 import type {
   Document,
+  DocumentSearchScope,
   DocumentState,
   MoveDocumentRequest,
   RenameDocumentRequest,
@@ -21,12 +23,29 @@ import type {
 
 const initialState: DocumentState = {
   documents: [],
+
   loading: false,
   uploading: false,
   renaming: false,
   moving: false,
+
+  search: {
+    query: "",
+    category: null,
+    scope: "ALL",
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0,
+    searching: false,
+  },
+
   error: null,
 };
+
+// -------------------------------------------------------------------------
+// FETCH DOCUMENTS
+// -------------------------------------------------------------------------
 
 export const fetchDocuments = createAsyncThunk<
   Document[],
@@ -40,11 +59,72 @@ export const fetchDocuments = createAsyncThunk<
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data?.message ??
-          "Failed to load documents."
+          "Failed to load documents.",
       );
     }
-  }
+  },
 );
+
+// -------------------------------------------------------------------------
+// SEARCH DOCUMENTS
+// -------------------------------------------------------------------------
+
+export const searchDocuments = createAsyncThunk<
+  {
+    documents: Document[];
+    totalElements: number;
+    totalPages: number;
+    page: number;
+    size: number;
+  },
+  {
+    query?: string;
+    category?: string | null;
+    scope?: DocumentSearchScope;
+    page?: number;
+    size?: number;
+  },
+  { rejectValue: string }
+>(
+  "documents/searchDocuments",
+  async (
+    {
+      query = "",
+      category = null,
+      scope = "ALL",
+      page = 0,
+      size = 20,
+    },
+    { rejectWithValue },
+  ) => {
+    try {
+      const response = await searchDocumentsApi({
+        q: query,
+        category: category ?? undefined,
+        scope,
+        page,
+        size,
+      });
+
+      return {
+        documents: response.content,
+        totalElements: response.totalElements,
+        totalPages: response.totalPages,
+        page: response.number,
+        size: response.size,
+      };
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message ??
+          "Failed to search documents.",
+      );
+    }
+  },
+);
+
+// -------------------------------------------------------------------------
+// UPLOAD DOCUMENT
+// -------------------------------------------------------------------------
 
 export const uploadDocument = createAsyncThunk<
   Document,
@@ -58,11 +138,15 @@ export const uploadDocument = createAsyncThunk<
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data?.message ??
-          "Failed to upload document."
+          "Failed to upload document.",
       );
     }
-  }
+  },
 );
+
+// -------------------------------------------------------------------------
+// RENAME DOCUMENT
+// -------------------------------------------------------------------------
 
 export const renameDocument = createAsyncThunk<
   Document,
@@ -75,7 +159,7 @@ export const renameDocument = createAsyncThunk<
   "documents/renameDocument",
   async (
     { documentId, name },
-    { rejectWithValue }
+    { rejectWithValue },
   ) => {
     try {
       const request: RenameDocumentRequest = {
@@ -84,20 +168,20 @@ export const renameDocument = createAsyncThunk<
 
       return await renameDocumentApi(
         documentId,
-        request
+        request,
       );
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data?.message ??
-          "Failed to rename document."
+          "Failed to rename document.",
       );
     }
-  }
+  },
 );
 
-// ------------------------------------------------------------
+// -------------------------------------------------------------------------
 // MOVE DOCUMENT
-// ------------------------------------------------------------
+// -------------------------------------------------------------------------
 
 export const moveDocument = createAsyncThunk<
   Document,
@@ -110,7 +194,7 @@ export const moveDocument = createAsyncThunk<
   "documents/moveDocument",
   async (
     { documentId, folderId },
-    { rejectWithValue }
+    { rejectWithValue },
   ) => {
     try {
       const request: MoveDocumentRequest = {
@@ -119,16 +203,20 @@ export const moveDocument = createAsyncThunk<
 
       return await moveDocumentApi(
         documentId,
-        request
+        request,
       );
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data?.message ??
-          "Failed to move document."
+          "Failed to move document.",
       );
     }
-  }
+  },
 );
+
+// -------------------------------------------------------------------------
+// DELETE DOCUMENT
+// -------------------------------------------------------------------------
 
 export const deleteDocument = createAsyncThunk<
   string,
@@ -144,11 +232,15 @@ export const deleteDocument = createAsyncThunk<
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data?.message ??
-          "Failed to delete document."
+          "Failed to delete document.",
       );
     }
-  }
+  },
 );
+
+// -------------------------------------------------------------------------
+// SLICE
+// -------------------------------------------------------------------------
 
 const documentSlice = createSlice({
   name: "documents",
@@ -165,10 +257,23 @@ const documentSlice = createSlice({
 
     resetDocuments: (state) => {
       state.documents = [];
+
       state.loading = false;
       state.uploading = false;
       state.renaming = false;
       state.moving = false;
+
+      state.search = {
+        query: "",
+        category: null,
+        scope: "ALL",
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0,
+        searching: false,
+      };
+
       state.error = null;
     },
   },
@@ -197,6 +302,67 @@ const documentSlice = createSlice({
       })
 
       // ------------------------------------------------------------
+      // SEARCH
+      // ------------------------------------------------------------
+
+      .addCase(
+        searchDocuments.pending,
+        (state, action) => {
+          state.search.searching = true;
+
+          state.search.query =
+            action.meta.arg.query ?? "";
+
+          state.search.category =
+            action.meta.arg.category ?? null;
+
+          state.search.scope =
+            action.meta.arg.scope ?? "ALL";
+
+          state.search.page =
+            action.meta.arg.page ?? 0;
+
+          state.search.size =
+            action.meta.arg.size ?? 20;
+
+          state.error = null;
+        },
+      )
+
+      .addCase(
+        searchDocuments.fulfilled,
+        (state, action) => {
+          state.search.searching = false;
+
+          state.documents =
+            action.payload.documents;
+
+          state.search.page =
+            action.payload.page;
+
+          state.search.size =
+            action.payload.size;
+
+          state.search.totalElements =
+            action.payload.totalElements;
+
+          state.search.totalPages =
+            action.payload.totalPages;
+        },
+      )
+
+      .addCase(
+        searchDocuments.rejected,
+        (state, action) => {
+          state.search.searching = false;
+
+          state.error =
+            action.payload ??
+            "Failed to search documents.";
+        },
+      )
+
+      // ------------------------------------------------------------
       // UPLOAD
       // ------------------------------------------------------------
 
@@ -205,17 +371,25 @@ const documentSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(uploadDocument.fulfilled, (state, action) => {
-        state.uploading = false;
+      .addCase(
+        uploadDocument.fulfilled,
+        (state, action) => {
+          state.uploading = false;
 
-        state.documents.push(action.payload);
-      })
+          state.documents.push(action.payload);
+        },
+      )
 
-      .addCase(uploadDocument.rejected, (state, action) => {
-        state.uploading = false;
-        state.error =
-          action.payload ?? "Failed to upload document.";
-      })
+      .addCase(
+        uploadDocument.rejected,
+        (state, action) => {
+          state.uploading = false;
+
+          state.error =
+            action.payload ??
+            "Failed to upload document.";
+        },
+      )
 
       // ------------------------------------------------------------
       // RENAME
@@ -226,24 +400,34 @@ const documentSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(renameDocument.fulfilled, (state, action) => {
-        state.renaming = false;
+      .addCase(
+        renameDocument.fulfilled,
+        (state, action) => {
+          state.renaming = false;
 
-        const index = state.documents.findIndex(
-          (document) => document.id === action.payload.id
-        );
+          const index =
+            state.documents.findIndex(
+              (document) =>
+                document.id === action.payload.id,
+            );
 
-        if (index !== -1) {
-          state.documents[index] = action.payload;
-        }
-      })
+          if (index !== -1) {
+            state.documents[index] =
+              action.payload;
+          }
+        },
+      )
 
-      .addCase(renameDocument.rejected, (state, action) => {
-        state.renaming = false;
+      .addCase(
+        renameDocument.rejected,
+        (state, action) => {
+          state.renaming = false;
 
-        state.error =
-          action.payload ?? "Failed to rename document.";
-      })
+          state.error =
+            action.payload ??
+            "Failed to rename document.";
+        },
+      )
 
       // ------------------------------------------------------------
       // MOVE
@@ -254,24 +438,34 @@ const documentSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(moveDocument.fulfilled, (state, action) => {
-        state.moving = false;
+      .addCase(
+        moveDocument.fulfilled,
+        (state, action) => {
+          state.moving = false;
 
-        const index = state.documents.findIndex(
-          (document) => document.id === action.payload.id
-        );
+          const index =
+            state.documents.findIndex(
+              (document) =>
+                document.id === action.payload.id,
+            );
 
-        if (index !== -1) {
-          state.documents[index] = action.payload;
-        }
-      })
+          if (index !== -1) {
+            state.documents[index] =
+              action.payload;
+          }
+        },
+      )
 
-      .addCase(moveDocument.rejected, (state, action) => {
-        state.moving = false;
+      .addCase(
+        moveDocument.rejected,
+        (state, action) => {
+          state.moving = false;
 
-        state.error =
-          action.payload ?? "Failed to move document.";
-      })
+          state.error =
+            action.payload ??
+            "Failed to move document.";
+        },
+      )
 
       // ------------------------------------------------------------
       // DELETE
@@ -281,18 +475,31 @@ const documentSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(deleteDocument.fulfilled, (state, action) => {
-        state.documents = state.documents.filter(
-          (document) => document.id !== action.payload
-        );
-      })
+      .addCase(
+        deleteDocument.fulfilled,
+        (state, action) => {
+          state.documents =
+            state.documents.filter(
+              (document) =>
+                document.id !== action.payload,
+            );
+        },
+      )
 
-      .addCase(deleteDocument.rejected, (state, action) => {
-        state.error =
-          action.payload ?? "Failed to delete document.";
-      });
+      .addCase(
+        deleteDocument.rejected,
+        (state, action) => {
+          state.error =
+            action.payload ??
+            "Failed to delete document.";
+        },
+      );
   },
 });
+
+// -------------------------------------------------------------------------
+// ACTIONS
+// -------------------------------------------------------------------------
 
 export const {
   clearDocumentError,

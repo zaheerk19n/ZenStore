@@ -13,10 +13,14 @@ import { removeToast } from "../../redux/features/toast/toastSlice";
 import CreateFolderModal from "../folders/CreateFolderModal";
 import UploadDocumentModal from "../documents/UploadDocumentModal";
 
+import type { DocumentSearchScope } from "../../redux/features/documents/documentTypes";
+
 import { selectActiveFolderId } from "../../redux/features/folders/folderSelectors";
 
 export default function MainLayout() {
   const dispatch = useAppDispatch();
+
+  const [searchScope, setSearchScope] = useState<DocumentSearchScope>("ALL");
 
   const toasts = useAppSelector(selectToasts);
 
@@ -24,26 +28,19 @@ export default function MainLayout() {
     dispatch(removeToast(id));
   };
 
-  const [activeSection, setActiveSection] =
-    useState<string>("all-files");
+  const [activeSection, setActiveSection] = useState<string>("all-files");
 
-  const [selectedTag, setSelectedTag] =
-    useState<string | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] =
-    useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const [viewMode, setViewMode] =
-    useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  const [isUploadModalOpen, setIsUploadModalOpen] =
-    useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  const [isFolderModalOpen, setIsFolderModalOpen] =
-    useState(false);
+  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
 
-  const activeFolderId =
-    useAppSelector(selectActiveFolderId);
+  const activeFolderId = useAppSelector(selectActiveFolderId);
 
   const handleSelectSection = (sectionId: string) => {
     setActiveSection(sectionId);
@@ -62,7 +59,10 @@ export default function MainLayout() {
     <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-800 antialiased">
       {/* GLOBAL NAVBAR */}
       <Navbar
+        searchQuery={searchQuery}
+        searchScope={searchScope}
         onSearch={setSearchQuery}
+        onSearchScopeChange={setSearchScope}
         onUploadClick={() => setIsUploadModalOpen(true)}
         onCreateFolderClick={() => setIsFolderModalOpen(true)}
         onLogout={handleLogout}
@@ -75,12 +75,8 @@ export default function MainLayout() {
           activeSection={activeSection}
           onSelectSection={handleSelectSection}
           onSelectTag={handleSelectTag}
-          onCreateFolderClick={() =>
-            setIsFolderModalOpen(true)
-          }
-          onUpgradeClick={() =>
-            alert("Storage upgrade requested.")
-          }
+          onCreateFolderClick={() => setIsFolderModalOpen(true)}
+          onUpgradeClick={() => alert("Storage upgrade requested.")}
         />
 
         {/* CONTENT */}
@@ -158,7 +154,12 @@ export default function MainLayout() {
 
           {/* PAGE CONTENT */}
           <div className="min-h-[60vh]">
-            <Outlet />
+            <Outlet
+              context={{
+                searchQuery,
+                searchScope,
+              }}
+            />
           </div>
         </main>
       </div>
@@ -177,10 +178,7 @@ export default function MainLayout() {
       />
 
       {/* GLOBAL TOASTS */}
-      <ToastContainer
-        toasts={toasts}
-        onClose={handleCloseToast}
-      />
+      <ToastContainer toasts={toasts} onClose={handleCloseToast} />
     </div>
   );
 }
