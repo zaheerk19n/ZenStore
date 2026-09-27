@@ -29,31 +29,31 @@ The client communicates seamlessly with the **Spring Boot 3.3 Backend API** via 
 
 ## Key Features
 
-1. **Dual-Token JWT Authentication & Session Restoration**
-   - Interactive Sign In and Registration interface.
+1. **Dual-Token JWT Authentication & Automatic Refresh Interceptor**
+   - Interactive Sign In and Registration interface with password strength evaluation.
    - Dual-token session management: access token stored in Redux memory, refresh token stored securely in `HTTP-Only` same-site cookies.
    - Automatic background session restoration on page load via `AuthInitializer` calling `/api/auth/refresh`.
+   - **Axios Security Interceptors**: Outgoing requests automatically inject `Authorization: Bearer <accessToken>`, while `401 Unauthorized` responses trigger a background token refresh loop before retrying failed requests.
 
-2. **Responsive Enterprise Dashboard Layout**
-   - **Navbar**: Sticky header with logo, instant `Cmd + K` search trigger, AI service live indicator, file upload modal trigger, create folder modal trigger, notification badge, and profile dropdown menu.
-   - **Sidebar**: Collapsible side panel featuring main document navigation (All Documents, Shared with Me, Recent Activity, Trash), custom folders list, AI-categorized tags with count badges, and real-time storage usage meter.
-   - **Main Content Area**: Header action bar with grid/list view toggle, active tag filters, empty state placeholders, and document card grids.
+2. **Hierarchical Folder Management & Breadcrumb Navigation**
+   - Full nested folder creation, dynamic loading via `GET /api/folders`, renaming (`PATCH`), moving (`POST /move`), and deletion (`DELETE`).
+   - Clickable breadcrumb path generation (`FolderBreadcrumb.tsx`) calling `GET /api/folders/{id}/path`.
+   - Double-click folder navigation with visual folder cards and context actions.
 
-3. **Authentication Interface & Demo Utilities**
-   - Animated tab toggle between Login and Account Registration modes.
-   - Password strength evaluation meter with color-coded feedback (Weak, Fair, Good, Strong).
-   - One-click **Quick Fill Demo Data** utility for rapid testing and demonstrations.
-   - Feature showcase panel highlighting backend integration capabilities.
+3. **Core Document Operations & Multi-part Uploads**
+   - Drag-and-drop file upload modal (`UploadDocumentModal.tsx`) supporting target folder assignment and multipart `FormData` submission (`POST /api/documents`).
+   - Dynamic document listing connected to backend `/api/documents`.
+   - Direct file streaming and attachment downloading (`GET /api/documents/{id}/content?download=true`).
+   - Context action menus (`DocumentActionMenu.tsx`) for document renaming (`PATCH`), moving (`POST /move`), and permanent deletion (`DELETE`).
 
-4. **Guarded Navigation & Protected Routes**
-   - React Router DOM v7 integration with `ProtectedRoute` wrapper.
-   - Prevents unauthorized route access while authentication is pending or unauthenticated.
-   - Graceful fallback for non-existent pages with custom 404 page.
+4. **Responsive Enterprise Dashboard Layout**
+   - **Navbar**: Sticky header with brand logo, instant `Cmd + K` search trigger, AI service status pulse indicator, file upload modal trigger, create folder modal trigger, notification badge, and user dropdown menu.
+   - **Sidebar**: Collapsible side panel featuring main navigation (All Documents, Shared with Me, Trash), folder tree navigation, AI-categorized tag filter badges, and storage usage meter.
+   - **Main Workspace**: View mode switchers (Grid vs List View), active folder breadcrumbs, empty state banners, folder grid cards, and document card grids.
 
-5. **Multi-View Workspace & Search Capabilities**
-   - Instant client-side search filtering by document title, category, or file type.
-   - Seamless switching between **Grid View** and **List View**.
-   - Modular modal dialogs for folder creation and document uploads.
+5. **Toast Notifications & Guarded Navigation**
+   - Global toast notification manager (`ToastContainer.tsx` + Redux `toastSlice`) providing immediate status popups for file/folder operations and error alerts.
+   - React Router DOM v7 integration with `ProtectedRoute` wrapper preventing unauthorized route access.
 
 ---
 
@@ -83,32 +83,62 @@ frontend/
 │   ├── components/
 │   │   ├── auth/
 │   │   │   └── AuthInitializer.tsx           # Silent refresh trigger component
-│   │   └── layout/
-│   │       ├── MainLayout.tsx                # Master page shell container
-│   │       ├── Navbar.tsx                    # Top navigation bar
-│   │       └── Sidebar.tsx                   # Collapsible sidebar & storage meter
+│   │   ├── documents/
+│   │   │   ├── DocumentActionMenu.tsx        # Document context menu (download, rename, move, delete)
+│   │   │   ├── MoveDocumentModal.tsx         # Modal for moving document to target folder
+│   │   │   ├── RenameDocumentModal.tsx       # Modal for renaming document
+│   │   │   └── UploadDocumentModal.tsx       # Multipart file drag-and-drop upload modal
+│   │   ├── folders/
+│   │   │   ├── CreateFolderModal.tsx         # Folder creation dialog
+│   │   │   ├── DeleteFolderModal.tsx         # Folder deletion confirmation modal
+│   │   │   ├── FolderBreadcrumb.tsx          # Dynamic breadcrumb path trail navigation
+│   │   │   ├── FolderCard.tsx                # Interactive folder card component
+│   │   │   ├── MoveFolderModal.tsx           # Target folder selection & relocation modal
+│   │   │   └── RenameFolderModal.tsx         # Folder rename dialog modal
+│   │   ├── layout/
+│   │   │   ├── MainLayout.tsx                # Master page shell container
+│   │   │   ├── Navbar.tsx                    # Top navigation bar & Cmd+K search focus
+│   │   │   └── Sidebar.tsx                   # Collapsible sidebar & storage meter
+│   │   └── ui/
+│   │       ├── Toast.tsx                     # Individual toast alert pill UI
+│   │       ├── ToastContainer.tsx            # Floating toast notifications overlay
+│   │       └── toastTypes.ts                 # Toast state TypeScript interfaces
 │   ├── pages/
-│   │   ├── Dashboard.tsx                     # Main document workspace page
+│   │   ├── Dashboard.tsx                     # Workspace view for documents & folders
 │   │   ├── Login.tsx                         # Authentication & registration page
 │   │   └── NotFound.tsx                      # Custom 404 error page
 │   ├── redux/
 │   │   ├── features/
-│   │   │   └── auth/
-│   │   │       ├── authApi.ts                # Axios HTTP calls for auth endpoints
-│   │   │       ├── authSelectors.ts          # Redux state selector functions
-│   │   │       ├── authSlice.ts              # Redux slice & async thunks (login, register, refresh)
-│   │   │       └── authTypes.ts              # TypeScript interfaces for auth state
+│   │   │   ├── auth/
+│   │   │   │   ├── authApi.ts                # Axios HTTP calls for auth endpoints
+│   │   │   │   ├── authSelectors.ts          # Redux auth state selectors
+│   │   │   │   ├── authSlice.ts              # Redux auth slice & thunks
+│   │   │   │   └── authTypes.ts              # Auth state TypeScript interfaces
+│   │   │   ├── documents/
+│   │   │   │   ├── documentApi.ts            # Axios HTTP calls for /api/documents
+│   │   │   │   ├── documentEnums.ts          # Document status & role enums
+│   │   │   │   ├── documentSelectors.ts      # Redux document state selectors
+│   │   │   │   ├── documentSlice.ts          # Redux document slice & thunks
+│   │   │   │   └── documentTypes.ts          # Document TypeScript interfaces
+│   │   │   ├── folders/
+│   │   │   │   ├── folderApi.ts              # Axios HTTP calls for /api/folders
+│   │   │   │   ├── folderSelectors.ts        # Redux folder state selectors
+│   │   │   │   ├── folderSlice.ts            # Redux folder slice & thunks
+│   │   │   │   └── folderTypes.ts            # Folder TypeScript interfaces
+│   │   │   └── toast/
+│   │   │       ├── toastSelectors.ts         # Redux toast selectors
+│   │   │       └── toastSlice.ts             # Redux toast slice & showToast action
 │   │   ├── hooks.ts                          # Typed Redux dispatch & selector hooks
-│   │   └── store.ts                          # Redux store configuration
+│   │   └── store.ts                          # Central Redux store configuration
 │   ├── routes/
-│   │   ├── ProtectedRoute.tsx                # Guard wrapper for authenticated routes
+│   │   ├── ProtectedRoute.tsx                # Route guard wrapper for authenticated pages
 │   │   └── router.tsx                        # Browser router definitions
 │   ├── services/
-│   │   └── api.ts                            # Pre-configured Axios instance
+│   │   └── api.ts                            # Axios instance with request/response interceptors
 │   ├── App.css
 │   ├── App.tsx
 │   ├── index.css                             # Global styles & Tailwind imports
-│   └── main.tsx                              # Application entry point with Provider
+│   └── main.tsx                              # Application entry point with Redux Provider
 ├── .env                                      # Environment variables
 ├── index.html                                # HTML document template
 ├── package.json                              # Dependencies and build scripts
@@ -182,26 +212,26 @@ Configured via `.env` in the root of the `frontend` directory:
 
 ## State Management & API Integration Architecture
 
-The application uses **Redux Toolkit** for predictable, centralized state management:
+The application uses **Redux Toolkit** for predictable, centralized state management across `auth`, `folders`, `documents`, and `toast`:
 
 ```
 +-------------------+        Async Thunk        +-------------------+
 |  React Component  |  --------------------->  |    Redux Slice    |
-|   (e.g., Login)   |                          |    (authSlice)    |
+| (e.g. Dashboard)  |                          | (folders/docs/...) |
 +-------------------+                          +---------+---------+
           ^                                              |
           | Selectors                                    | API Call
-          | (authSelectors)                              v
+          | (folder/doc selectors)                      v
 +-------------------+                          +-------------------+
-|   Redux Store     |  <---------------------  |     authApi /     |
-|   (RootState)     |     Updates State        |    Axios Client   |
+|   Redux Store     |  <---------------------  |   folderApi /     |
+|   (RootState)     |     Updates State        |   documentApi     |
 +-------------------+                          +-------------------+
 ```
 
-### Axios Configuration (`src/services/api.ts`)
-The shared Axios client is instantiated with:
-- `baseURL`: Loaded dynamically from `VITE_API_BASE_URL`.
+### Axios Security Interceptor (`src/services/api.ts`)
 - `withCredentials: true`: Ensures HTTP-Only `refresh_token` cookies are transmitted automatically on cross-origin requests.
+- **Request Interceptor**: Reads `accessToken` from Redux memory and attaches header `Authorization: Bearer <token>`.
+- **Response Interceptor**: Intercepts `401 Unauthorized` responses, invokes `POST /api/auth/refresh` (queuing simultaneous requests with a single promise), updates Redux state, and retries original requests seamless to the caller.
 
 ---
 
@@ -232,4 +262,4 @@ ZenStore Frontend incorporates a modern visual aesthetic:
 
 ## Frontend Development Roadmap
 
-For the comprehensive task breakdown and phase-by-phase implementation plan (including backend document API integrations, versioning UI, sharing modals, and file previewers), see [TASKS.md](file:///d:/CODE/ZenStore/frontend/TASKS.md).
+For the comprehensive task breakdown and phase-by-phase implementation plan (including versioning UI, sharing modals, and file previewers), see [TASKS.md](file:///d:/CODE/ZenStore/frontend/TASKS.md).

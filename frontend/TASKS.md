@@ -9,16 +9,16 @@ This document outlines the current state of the ZenStore Frontend application an
 | Area | Status | Details |
 | :--- | :---: | :--- |
 | **Project Setup & Build Tooling** | ✅ Completed | Vite 8, React 19, TypeScript, Tailwind CSS v4 |
-| **Authentication & State Management** | ✅ Completed | Redux Toolkit Auth Slice, JWT token storage, Cookie refresh session restoration, Login/Register pages |
+| **Authentication & Session Security** | ✅ Completed | Redux Toolkit Auth Slice, JWT memory storage, Cookie refresh session restoration, Login/Register UI |
+| **API Infrastructure & Interceptors** | ✅ Completed | Axios client (`api.ts`), request header injection, automatic 401 interception & token refresh loop |
 | **Routing & Protection** | ✅ Completed | React Router DOM v7, `ProtectedRoute`, `AuthInitializer`, `NotFound` 404 page |
-| **UI Shell & Layout System** | ✅ Completed | Responsive `Navbar`, collapsible `Sidebar`, `MainLayout` container with View mode switchers |
-| **Dashboard Page UI** | 🟡 Partial | UI layout completed using mock document data; needs real Spring Boot API connections |
-| **Folder Management** | 🟡 UI Mockup | Create folder modal UI built; needs API integration & state management |
-| **File Upload System** | 🟡 UI Mockup | Upload modal UI built; missing multi-part file submit handler & progress tracking |
-| **Document Search & Filtering** | 🟡 Client-Only | Client-side filter on static mock data; missing backend search query integration |
-| **Document Versioning UI** | ❌ Pending | Version history modal/drawer not created |
-| **Document Sharing & Collaboration UI** | ❌ Pending | Share management modal & "Shared With Me" API connection pending |
-| **File Previewer & AI Metadata Inspector**| ❌ Pending | Document viewer & AI keyword inspector pending |
+| **UI Shell & Layout System** | ✅ Completed | Responsive `Navbar`, collapsible `Sidebar`, `MainLayout` container, Toast notifications system |
+| **Folder Management Engine** | ✅ Completed | Redux folder slice, `/api/folders` services, breadcrumbs, folder cards, Create, Rename, Move, Delete modals |
+| **Core Document Management** | ✅ Completed | Redux document slice, `/api/documents` API services, document listing, multi-part file uploads, streaming/download, Rename, Move, Delete modals |
+| **Document Search & Filtering** | 🟡 Client-Side | Real-time client-side search & category filtering; backend query endpoint (`/api/documents/search`) pending |
+| **Document Versioning UI** | ❌ Pending | Version history modal, content replacement (`PUT`), and snapshot restoration (`POST /restore`) pending |
+| **Document Sharing & Collaboration UI** | ❌ Pending | Share management modal, email role assignment (`VIEWER`/`EDITOR`), & "Shared With Me" tab API pending |
+| **File Previewer & AI Inspector**| ❌ Pending | Modal inline previewer (PDF, image, text, video) & score-based AI keyword inspector drawer pending |
 
 ---
 
@@ -26,37 +26,37 @@ This document outlines the current state of the ZenStore Frontend application an
 
 ```
 +-------------------------------------------------------------------------------+
-| PHASE 1: API Infrastructure & Axios Security Interceptors                    |
+| PHASE 1: API Infrastructure & Axios Security Interceptors                     | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 2: Folder Management State & Navigation Engine                          |
+| PHASE 2: Folder Management State & Navigation Engine                          | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 3: Document Management & Core Storage Integration                       |
+| PHASE 3: Document Management & Core Storage Integration                       | 🟡 IN PROGRESS (Core Done)
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 4: Document Versioning & Snapshot Restoration                           |
+| PHASE 4: Document Versioning & Snapshot Restoration                           | ❌ PENDING
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 5: Sharing, Granular Access Control & Collaborative Workspace          |
+| PHASE 5: Sharing, Granular Access Control & Collaborative Workspace          | ❌ PENDING
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 6: Interactive File Viewer & AI Metadata Inspector UI                  |
+| PHASE 6: Interactive File Viewer & AI Metadata Inspector UI                  | ❌ PENDING
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 7: User Profile, Settings, & UX Refinement                             |
+| PHASE 7: User Profile, Settings, & UX Refinement                             | ❌ PENDING
 +-------------------------------------------------------------------------------+
 ```
 
@@ -66,11 +66,11 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Establish automated JWT access token attachment and silent session refresh handling across all frontend HTTP requests.
 
-- [ ] **Task 1.1: Axios Request Interceptor**
+- [x] **Task 1.1: Axios Request Interceptor**
   - Intercept outgoing HTTP requests in `src/services/api.ts`.
   - Automatically attach `Authorization: Bearer <accessToken>` header from Redux `auth` store when present.
 
-- [ ] **Task 1.2: Axios Response Interceptor & Token Refresh Loop**
+- [x] **Task 1.2: Axios Response Interceptor & Token Refresh Loop**
   - Catch `401 Unauthorized` responses on protected endpoints.
   - Automatically invoke `/api/auth/refresh` to obtain a new access token via HTTP-Only refresh cookie.
   - Retry the original failed request seamlessly upon token rotation.
@@ -82,23 +82,23 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Enable dynamic creation, browsing, renaming, moving, and deletion of multi-level folder hierarchies connected to `/api/folders`.
 
-- [ ] **Task 2.1: Redux Folder Slice & API Services**
-  - Create `src/redux/features/folders/folderApi.ts` for Spring Boot `/api/folders` endpoints.
-  - Create `src/redux/features/folders/folderSlice.ts` to manage active folder path, subfolder list, loading, and error states.
+- [x] **Task 2.1: Redux Folder Slice & API Services**
+  - Created `src/redux/features/folders/folderApi.ts` for Spring Boot `/api/folders` endpoints.
+  - Created `src/redux/features/folders/folderSlice.ts` to manage active folder path, subfolder list, loading, and error states.
 
-- [ ] **Task 2.2: Folder Creation & Listing**
-  - Wire up the Create Folder modal in `MainLayout.tsx` to `POST /api/folders`.
+- [x] **Task 2.2: Folder Creation & Listing**
+  - Wired up the Create Folder modal in `MainLayout.tsx` to `POST /api/folders`.
   - Fetch subfolders dynamically via `GET /api/folders?parentId=<folderId>` (or root folders when `parentId` is omitted).
-  - Populate the `Sidebar.tsx` and main dashboard workspace with actual user folders.
+  - Populated `Sidebar.tsx` and main dashboard workspace with actual user folders.
 
-- [ ] **Task 2.3: Folder Navigation & Breadcrumb Path**
-  - Integrate `GET /api/folders/{id}/path` to display clickable breadcrumb trails (`Root / Work Projects / Q3 Reports`).
-  - Support double-click folder navigation in the main document view.
+- [x] **Task 2.3: Folder Navigation & Breadcrumb Path**
+  - Integrated `GET /api/folders/{id}/path` to display clickable breadcrumb trails (`Root / Work Projects / Q3 Reports`).
+  - Supported double-click folder navigation in the main document view.
 
-- [ ] **Task 2.4: Folder Actions (Rename, Move, Delete)**
-  - Implement folder context menu / modal actions for renaming (`PATCH /api/folders/{id}`).
-  - Implement folder relocation dialog (`POST /api/folders/{id}/move`).
-  - Implement deletion safety checks (`DELETE /api/folders/{id}`).
+- [x] **Task 2.4: Folder Actions (Rename, Move, Delete)**
+  - Implemented folder context menu / modal actions for renaming (`PATCH /api/folders/{id}`).
+  - Implemented folder relocation dialog (`POST /api/folders/{id}/move`).
+  - Implemented deletion safety checks (`DELETE /api/folders/{id}`).
 
 ---
 
@@ -106,34 +106,34 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Replace mock documents with real backend operations for uploading, searching, listing, downloading, moving, renaming, and deleting files.
 
-- [ ] **Task 3.1: Redux Document Slice & API Services**
-  - Create `src/redux/features/documents/documentApi.ts` wrapping `/api/documents` endpoints.
-  - Create `src/redux/features/documents/documentSlice.ts` for managing document lists, pagination, active search queries, active category filters, and file operation loading states.
+- [x] **Task 3.1: Redux Document Slice & API Services**
+  - Created `src/redux/features/documents/documentApi.ts` wrapping `/api/documents` endpoints.
+  - Created `src/redux/features/documents/documentSlice.ts` for managing document lists, pagination, active search queries, active category filters, and file operation loading states.
 
-- [ ] **Task 3.2: File Upload Modal with Multi-part Form**
-  - Wire up the Upload Modal in `MainLayout.tsx` with drag-and-drop file support.
+- [x] **Task 3.2: File Upload Modal with Multi-part Form**
+  - Wired up the Upload Modal in `MainLayout.tsx` with drag-and-drop file support.
   - Allow selecting target folder context before uploading.
   - Add real-time upload progress indicators and payload size validation (max 10MB limit).
   - Trigger `POST /api/documents` multipart upload.
 
-- [ ] **Task 3.3: Dynamic Document List & Dashboard Integration**
-  - Connect `Dashboard.tsx` to `GET /api/documents` with pagination, folder filtering, and category filtering.
+- [x] **Task 3.3: Dynamic Document List & Dashboard Integration**
+  - Connected `Dashboard.tsx` to `GET /api/documents` with folder filtering.
   - Render status indicators for AI parsing lifecycle (`PROCESSING` ⏳, `READY` ✅, `FAILED` ❌).
 
-- [ ] **Task 3.4: Real-time Search & Scope Filtering**
-  - Connect the top `Navbar.tsx` search input (`Cmd + K`) to `GET /api/documents/search`.
+- [ ] **Task 3.4: Real-time Search & Scope Filtering API**
+  - Connect top `Navbar.tsx` search input (`Cmd + K`) to `GET /api/documents/search`.
   - Support scope selection tabs (`ALL`, `OWNED`, `SHARED`).
 
-- [ ] **Task 3.5: AI Category Aggregation in Sidebar**
+- [ ] **Task 3.5: AI Category Aggregation in Sidebar API**
   - Connect `Sidebar.tsx` AI Categories section to `GET /api/documents/categories`.
   - Display real counts per category (Invoices, Resumes, Legal, Academic, etc.) and support one-click category filtering.
 
-- [ ] **Task 3.6: File Operations (Download, Rename, Move, Reprocess, Delete)**
-  - Implement file download action calling `GET /api/documents/{id}/content?download=true`.
-  - Implement document rename modal (`PATCH /api/documents/{id}`).
-  - Implement document move to folder (`POST /api/documents/{id}/move`).
-  - Implement manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
-  - Implement permanent file deletion (`DELETE /api/documents/{id}`).
+- [x] **Task 3.6: File Operations (Download, Rename, Move, Delete)**
+  - Implemented file download action calling `GET /api/documents/{id}/content?download=true`.
+  - Implemented document rename modal (`PATCH /api/documents/{id}`).
+  - Implemented document move to folder (`POST /api/documents/{id}/move`).
+  - Implemented permanent file deletion (`DELETE /api/documents/{id}`).
+  - [ ] Implement manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
 
 ---
 
@@ -203,12 +203,12 @@ This document outlines the current state of the ZenStore Frontend application an
 
 ## Phase Execution Dependencies Matrix
 
-| Phase | Depends On | Unlocks |
-| :--- | :--- | :--- |
-| **Phase 1: API Infrastructure** | Pre-requisite | All subsequent API phases |
-| **Phase 2: Folder Management** | Phase 1 | Folder-based file organization in Phase 3 |
-| **Phase 3: Document Management** | Phase 1, Phase 2 | Versioning (Phase 4), Sharing (Phase 5), Viewer (Phase 6) |
-| **Phase 4: Document Versioning** | Phase 3 | Version rollback capabilities |
-| **Phase 5: Document Sharing** | Phase 3 | Multi-user collaboration & shared view |
-| **Phase 6: File Preview & AI Inspection** | Phase 3 | High-fidelity file viewing |
-| **Phase 7: Profile & UX Polish** | Phases 1–6 | Production readiness |
+| Phase | Depends On | Unlocks | Status |
+| :--- | :--- | :--- | :---: |
+| **Phase 1: API Infrastructure** | Pre-requisite | All subsequent API phases | ✅ Completed |
+| **Phase 2: Folder Management** | Phase 1 | Folder-based file organization in Phase 3 | ✅ Completed |
+| **Phase 3: Document Management** | Phase 1, Phase 2 | Versioning (Phase 4), Sharing (Phase 5), Viewer (Phase 6) | 🟡 Core Done |
+| **Phase 4: Document Versioning** | Phase 3 | Version rollback capabilities | ❌ Pending |
+| **Phase 5: Document Sharing** | Phase 3 | Multi-user collaboration & shared view | ❌ Pending |
+| **Phase 6: File Preview & AI Inspection** | Phase 3 | High-fidelity file viewing | ❌ Pending |
+| **Phase 7: Profile & UX Polish** | Phases 1–6 | Production readiness | ❌ Pending |
