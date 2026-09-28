@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { showToast } from "../redux/features/toast/toastSlice";
+import ReplaceDocumentModal from "../components/documents/ReplaceDocumentModal";
+import DocumentVersionHistoryModal from "../components/documents/DocumentVersionHistoryModal";
 
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import RenameDocumentModal from "../components/documents/RenameDocumentModal";
@@ -178,6 +180,11 @@ const Dashboard = ({
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
     null,
   );
+
+  const [isReplaceModalOpen, setIsReplaceModalOpen] = useState(false);
+
+  const [isVersionHistoryModalOpen, setIsVersionHistoryModalOpen] =
+    useState(false);
 
   const [isMoveDocumentModalOpen, setIsMoveDocumentModalOpen] = useState(false);
   const activeFolderId = useAppSelector(selectActiveFolderId);
@@ -401,6 +408,26 @@ const Dashboard = ({
     setIsMoveDocumentModalOpen(true);
   };
 
+  const handleReplaceDocument = (document: Document) => {
+    setSelectedDocument(document);
+    setIsReplaceModalOpen(true);
+  };
+
+  const handleCloseReplaceDocumentModal = () => {
+    setIsReplaceModalOpen(false);
+    setSelectedDocument(null);
+  };
+
+  const handleVersionHistory = (document: Document) => {
+    setSelectedDocument(document);
+    setIsVersionHistoryModalOpen(true);
+  };
+
+  const handleCloseVersionHistoryModal = () => {
+    setIsVersionHistoryModalOpen(false);
+    setSelectedDocument(null);
+  };
+
   const handleCloseMoveDocumentModal = () => {
     setIsMoveDocumentModalOpen(false);
     setSelectedDocument(null);
@@ -501,6 +528,8 @@ const Dashboard = ({
           onDownload={handleDownloadDocument}
           onRename={handleRenameDocument}
           onMove={handleMoveDocument}
+          onReplace={handleReplaceDocument}
+          onVersionHistory={handleVersionHistory}
         />
       </div>
     );
@@ -529,6 +558,8 @@ const Dashboard = ({
             onDownload={handleDownloadDocument}
             onRename={handleRenameDocument}
             onMove={handleMoveDocument}
+            onReplace={handleReplaceDocument}
+            onVersionHistory={handleVersionHistory}
           />
         </div>
 
@@ -817,12 +848,35 @@ const Dashboard = ({
       )}
 
       {/* RENAME DOCUMENT MODAL */}
-      {selectedDocument && !isMoveDocumentModalOpen && (
-        <RenameDocumentModal
-          isOpen={selectedDocument !== null}
+      {selectedDocument &&
+        !isMoveDocumentModalOpen &&
+        !isReplaceModalOpen &&
+        !isVersionHistoryModalOpen && (
+          <RenameDocumentModal
+            isOpen={selectedDocument !== null}
+            documentId={selectedDocument.id}
+            currentName={selectedDocument.name}
+            onClose={() => setSelectedDocument(null)}
+            onSuccess={refreshFolderContents}
+          />
+        )}
+
+      {/* REPLACE DOCUMENT MODAL */}
+      {selectedDocument && isReplaceModalOpen && (
+        <ReplaceDocumentModal
           documentId={selectedDocument.id}
-          currentName={selectedDocument.name}
-          onClose={() => setSelectedDocument(null)}
+          documentName={selectedDocument.name}
+          onClose={handleCloseReplaceDocumentModal}
+          onSuccess={refreshFolderContents}
+        />
+      )}
+
+      {/* VERSION HISTORY MODAL */}
+      {selectedDocument && isVersionHistoryModalOpen && (
+        <DocumentVersionHistoryModal
+          documentId={selectedDocument.id}
+          documentName={selectedDocument.name}
+          onClose={handleCloseVersionHistoryModal}
           onSuccess={refreshFolderContents}
         />
       )}

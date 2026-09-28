@@ -49,18 +49,17 @@ const MoveDocumentModal = ({
 
   const rootFolders = useAppSelector(selectFolders);
 
-  const childrenLoading = useAppSelector(
-    selectFolderChildrenLoading
-  );
+  const childrenLoading = useAppSelector(selectFolderChildrenLoading);
 
   const error = useAppSelector(selectDocumentError);
 
-  const [selectedFolderId, setSelectedFolderId] =
-    useState<string | null>(currentFolderId);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(
+    currentFolderId,
+  );
 
-  const [expandedFolders, setExpandedFolders] = useState<
-    Set<string>
-  >(new Set());
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
+    new Set(),
+  );
 
   const [childrenByParent, setChildrenByParent] = useState<
     Record<string, FolderType[]>
@@ -98,9 +97,7 @@ const MoveDocumentModal = ({
     }
 
     try {
-      const result = await dispatch(
-        fetchFolderChildren(folderId)
-      ).unwrap();
+      const result = await dispatch(fetchFolderChildren(folderId)).unwrap();
 
       setChildrenByParent((previous) => ({
         ...previous,
@@ -142,10 +139,7 @@ const MoveDocumentModal = ({
   };
 
   const handleMove = async () => {
-    if (
-      !documentId ||
-      selectedFolderId === currentFolderId
-    ) {
+    if (!documentId || selectedFolderId === currentFolderId) {
       return;
     }
 
@@ -155,8 +149,10 @@ const MoveDocumentModal = ({
       await dispatch(
         moveDocument({
           documentId,
-          folderId: selectedFolderId,
-        })
+          request: {
+            folderId: selectedFolderId,
+          },
+        }),
       ).unwrap();
 
       onSuccess?.();
@@ -168,10 +164,7 @@ const MoveDocumentModal = ({
     }
   };
 
-  const renderFolder = (
-    folder: FolderType,
-    level = 0
-  ): React.ReactNode => {
+  const renderFolder = (folder: FolderType, level = 0): React.ReactNode => {
     const isExpanded = expandedFolders.has(folder.id);
     const isSelected = selectedFolderId === folder.id;
     const isCurrent = currentFolderId === folder.id;
@@ -197,9 +190,7 @@ const MoveDocumentModal = ({
               disabled:opacity-50
             "
             aria-label={
-              isExpanded
-                ? `Collapse ${folder.name}`
-                : `Expand ${folder.name}`
+              isExpanded ? `Collapse ${folder.name}` : `Expand ${folder.name}`
             }
           >
             {isExpanded ? (
@@ -211,9 +202,7 @@ const MoveDocumentModal = ({
 
           <button
             type="button"
-            onClick={() =>
-              handleSelectFolder(folder.id)
-            }
+            onClick={() => handleSelectFolder(folder.id)}
             disabled={moving || isCurrent}
             className={`
               flex min-w-0 flex-1 items-center gap-2
@@ -233,29 +222,19 @@ const MoveDocumentModal = ({
               <FolderOpen
                 className={`
                   h-4 w-4 shrink-0
-                  ${
-                    isSelected
-                      ? "text-teal-600"
-                      : "text-slate-400"
-                  }
+                  ${isSelected ? "text-teal-600" : "text-slate-400"}
                 `}
               />
             ) : (
               <Folder
                 className={`
                   h-4 w-4 shrink-0
-                  ${
-                    isSelected
-                      ? "text-teal-600"
-                      : "text-slate-400"
-                  }
+                  ${isSelected ? "text-teal-600" : "text-slate-400"}
                 `}
               />
             )}
 
-            <span className="truncate text-sm">
-              {folder.name}
-            </span>
+            <span className="truncate text-sm">{folder.name}</span>
 
             {isCurrent && (
               <span className="ml-auto shrink-0 text-xs text-slate-400">
@@ -267,30 +246,23 @@ const MoveDocumentModal = ({
 
         {isExpanded && (
           <div>
-            {childrenLoading &&
-            !childrenByParent[folder.id] ? (
+            {childrenLoading && !childrenByParent[folder.id] ? (
               <div
                 className="flex items-center gap-2 py-2 text-xs text-slate-400"
                 style={{
-                  paddingLeft: `${
-                    (level + 1) * 20 + 28
-                  }px`,
+                  paddingLeft: `${(level + 1) * 20 + 28}px`,
                 }}
               >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Loading...
               </div>
             ) : children.length > 0 ? (
-              children.map((child) =>
-                renderFolder(child, level + 1)
-              )
+              children.map((child) => renderFolder(child, level + 1))
             ) : (
               <div
                 className="py-2 text-xs text-slate-400"
                 style={{
-                  paddingLeft: `${
-                    (level + 1) * 20 + 28
-                  }px`,
+                  paddingLeft: `${(level + 1) * 20 + 28}px`,
                 }}
               >
                 Empty folder
@@ -309,10 +281,7 @@ const MoveDocumentModal = ({
         bg-slate-900/40 px-4 backdrop-blur-sm
       "
       onMouseDown={(event) => {
-        if (
-          event.target === event.currentTarget &&
-          !moving
-        ) {
+        if (event.target === event.currentTarget && !moving) {
           onClose();
         }
       }}
@@ -343,9 +312,7 @@ const MoveDocumentModal = ({
               <div className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">
                 <FileText className="h-3.5 w-3.5 shrink-0" />
 
-                <span className="truncate">
-                  {documentName}
-                </span>
+                <span className="truncate">{documentName}</span>
               </div>
             </div>
           </div>
@@ -382,12 +349,8 @@ const MoveDocumentModal = ({
             {/* ROOT */}
             <button
               type="button"
-              onClick={() =>
-                handleSelectFolder(null)
-              }
-              disabled={
-                moving || currentFolderId === null
-              }
+              onClick={() => handleSelectFolder(null)}
+              disabled={moving || currentFolderId === null}
               className={`
                 flex w-full items-center gap-2
                 rounded-lg px-3 py-2.5 text-left
@@ -413,21 +376,15 @@ const MoveDocumentModal = ({
                 `}
               />
 
-              <span className="text-sm">
-                All Documents
-              </span>
+              <span className="text-sm">All Documents</span>
 
               {currentFolderId === null && (
-                <span className="ml-auto text-xs text-slate-400">
-                  Current
-                </span>
+                <span className="ml-auto text-xs text-slate-400">Current</span>
               )}
             </button>
 
             <div className="mt-1">
-              {rootFolders.map((folder) =>
-                renderFolder(folder)
-              )}
+              {rootFolders.map((folder) => renderFolder(folder))}
             </div>
 
             {rootFolders.length === 0 && (
@@ -437,11 +394,7 @@ const MoveDocumentModal = ({
             )}
           </div>
 
-          {error && (
-            <p className="mt-3 text-sm text-red-600">
-              {error}
-            </p>
-          )}
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
         </div>
 
         {/* FOOTER */}
@@ -465,10 +418,7 @@ const MoveDocumentModal = ({
           <button
             type="button"
             onClick={handleMove}
-            disabled={
-              moving ||
-              selectedFolderId === currentFolderId
-            }
+            disabled={moving || selectedFolderId === currentFolderId}
             className="
               flex items-center gap-2 rounded-xl
               bg-teal-600 px-4 py-2.5
@@ -478,13 +428,9 @@ const MoveDocumentModal = ({
               disabled:opacity-50
             "
           >
-            {moving && (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            )}
+            {moving && <Loader2 className="h-4 w-4 animate-spin" />}
 
-            {moving
-              ? "Moving..."
-              : "Move Document"}
+            {moving ? "Moving..." : "Move Document"}
           </button>
         </div>
       </div>

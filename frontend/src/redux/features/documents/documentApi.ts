@@ -140,3 +140,23 @@ export const getDocumentCategoriesApi = async (): Promise<CategoryCount[]> => {
 
   return response.data;
 };
+
+// -------------------------------------------------------------------------
+// REPLACE DOCUMENT CONTENT
+// -------------------------------------------------------------------------
+
+export const replaceDocumentContentApi = async (
+  documentId: string,
+  file: File,
+): Promise<Document> => {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const response = await api.put<Document>(
+    `/api/documents/${documentId}/content`,
+    formData,
+  );
+
+  return response.data;
+};

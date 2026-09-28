@@ -53,7 +53,9 @@ const RenameDocumentModal = ({
       await dispatch(
         renameDocument({
           documentId,
-          name: trimmedName,
+          request: {
+            name: trimmedName,
+          },
         }),
       ).unwrap();
 

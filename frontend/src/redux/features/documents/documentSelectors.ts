@@ -41,3 +41,6 @@ export const selectDocumentCategories = (state: RootState) =>
 
 export const selectDocumentCategoriesLoading = (state: RootState) =>
   state.documents.categoriesLoading;
+
+export const selectDocumentReplacing = (state: RootState) =>
+  state.documents.replacing;

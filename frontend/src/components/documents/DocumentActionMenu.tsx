@@ -6,6 +6,8 @@ import {
   RefreshCw,
   Trash2,
   FolderInput,
+  FileUp,
+  History,
 } from "lucide-react";
 
 import type { Document } from "../../redux/features/documents/documentTypes";
@@ -16,6 +18,8 @@ interface DocumentActionMenuProps {
   onDownload: (document: Document) => void;
   onRename?: (document: Document) => void;
   onMove?: (document: Document) => void;
+  onReplace?: (document: Document) => void;
+  onVersionHistory?: (document: Document) => void;
   onReprocess?: (document: Document) => void;
   onDelete?: (document: Document) => void;
 }
@@ -26,6 +30,8 @@ const DocumentActionMenu = ({
   onDownload,
   onRename,
   onMove,
+  onReplace,
+  onVersionHistory,
   onReprocess,
   onDelete,
 }: DocumentActionMenuProps) => {
@@ -66,7 +72,7 @@ const DocumentActionMenu = ({
             top-full
             z-30
             mt-2
-            w-44
+            w-48
             overflow-hidden
             rounded-xl
             border
@@ -124,61 +130,119 @@ const DocumentActionMenu = ({
             <span>Download</span>
           </button>
 
-          {canEdit && onRename && (
-            <>
-              <div className="my-1 border-t border-slate-100" />
+          {/* EDIT ACTIONS */}
+          {canEdit &&
+            (onRename || onMove || onReplace || onVersionHistory) && (
+              <>
+                <div className="my-1 border-t border-slate-100" />
 
-              {/* RENAME */}
-              <button
-                type="button"
-                onClick={() => onRename(document)}
-                className="
-                  flex
-                  w-full
-                  items-center
-                  gap-2.5
-                  rounded-lg
-                  px-3
-                  py-2
-                  text-left
-                  text-sm
-                  text-slate-600
-                  transition-colors
-                  hover:bg-slate-50
-                  hover:text-slate-800
-                "
-              >
-                <Pencil className="h-4 w-4 text-slate-400" />
-                <span>Rename</span>
-              </button>
-            </>
-          )}
+                {/* RENAME */}
+                {onRename && (
+                  <button
+                    type="button"
+                    onClick={() => onRename(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-slate-50
+                      hover:text-slate-800
+                    "
+                  >
+                    <Pencil className="h-4 w-4 text-slate-400" />
+                    <span>Rename</span>
+                  </button>
+                )}
 
-          {canEdit && onMove && (
-            <button
-              type="button"
-              onClick={() => onMove(document)}
-              className="
-                flex
-                w-full
-                items-center
-                gap-2.5
-                rounded-lg
-                px-3
-                py-2
-                text-left
-                text-sm
-                text-slate-600
-                transition-colors
-                hover:bg-slate-50
-                hover:text-slate-800
-              "
-            >
-              <FolderInput className="h-4 w-4 text-slate-400" />
-              <span>Move</span>
-            </button>
-          )}
+                {/* MOVE */}
+                {onMove && (
+                  <button
+                    type="button"
+                    onClick={() => onMove(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-slate-50
+                      hover:text-slate-800
+                    "
+                  >
+                    <FolderInput className="h-4 w-4 text-slate-400" />
+                    <span>Move</span>
+                  </button>
+                )}
 
+                {/* REPLACE */}
+                {onReplace && (
+                  <button
+                    type="button"
+                    onClick={() => onReplace(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-slate-50
+                      hover:text-slate-800
+                    "
+                  >
+                    <FileUp className="h-4 w-4 text-slate-400" />
+                    <span>Replace</span>
+                  </button>
+                )}
+
+                {/* VERSION HISTORY */}
+                {onVersionHistory && (
+                  <button
+                    type="button"
+                    onClick={() => onVersionHistory(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-slate-50
+                      hover:text-slate-800
+                    "
+                  >
+                    <History className="h-4 w-4 text-slate-400" />
+                    <span>Version History</span>
+                  </button>
+                )}
+              </>
+            )}
+
+          {/* MANAGEMENT ACTIONS */}
           {canManage && (onReprocess || onDelete) && (
             <>
               <div className="my-1 border-t border-slate-100" />
