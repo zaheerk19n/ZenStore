@@ -40,18 +40,24 @@ The client communicates seamlessly with the **Spring Boot 3.3 Backend API** via 
    - Clickable breadcrumb path generation (`FolderBreadcrumb.tsx`) calling `GET /api/folders/{id}/path`.
    - Double-click folder navigation with visual folder cards and context actions.
 
-3. **Core Document Operations & Multi-part Uploads**
+3. **Core Document Operations, Search & AI Categories**
    - Drag-and-drop file upload modal (`UploadDocumentModal.tsx`) supporting target folder assignment and multipart `FormData` submission (`POST /api/documents`).
-   - Dynamic document listing connected to backend `/api/documents`.
+   - Real-time search (`Cmd + K` search trigger) integrated with backend search API (`GET /api/documents/search`).
+   - Dynamic category filtering in sidebar using backend aggregated counts (`GET /api/documents/categories`).
    - Direct file streaming and attachment downloading (`GET /api/documents/{id}/content?download=true`).
-   - Context action menus (`DocumentActionMenu.tsx`) for document renaming (`PATCH`), moving (`POST /move`), and permanent deletion (`DELETE`).
+   - Context action menus (`DocumentActionMenu.tsx`) for document renaming (`PATCH`), moving (`POST /move`), version management, and permanent deletion (`DELETE`).
 
-4. **Responsive Enterprise Dashboard Layout**
+4. **Document Versioning & Snapshot Restoration**
+   - Complete version history tracking modal (`DocumentVersionHistoryModal.tsx`) querying `/api/documents/{id}/versions`.
+   - Content replacement dialog (`ReplaceDocumentModal.tsx`) allowing users to upload updated file versions (`PUT /api/documents/{id}/content`).
+   - One-click historical version download and instant version snapshot restoration (`POST /api/documents/{id}/versions/{versionId}/restore`).
+
+5. **Responsive Enterprise Dashboard Layout**
    - **Navbar**: Sticky header with brand logo, instant `Cmd + K` search trigger, AI service status pulse indicator, file upload modal trigger, create folder modal trigger, notification badge, and user dropdown menu.
    - **Sidebar**: Collapsible side panel featuring main navigation (All Documents, Shared with Me, Trash), folder tree navigation, AI-categorized tag filter badges, and storage usage meter.
    - **Main Workspace**: View mode switchers (Grid vs List View), active folder breadcrumbs, empty state banners, folder grid cards, and document card grids.
 
-5. **Toast Notifications & Guarded Navigation**
+6. **Toast Notifications & Guarded Navigation**
    - Global toast notification manager (`ToastContainer.tsx` + Redux `toastSlice`) providing immediate status popups for file/folder operations and error alerts.
    - React Router DOM v7 integration with `ProtectedRoute` wrapper preventing unauthorized route access.
 
@@ -84,9 +90,11 @@ frontend/
 │   │   ├── auth/
 │   │   │   └── AuthInitializer.tsx           # Silent refresh trigger component
 │   │   ├── documents/
-│   │   │   ├── DocumentActionMenu.tsx        # Document context menu (download, rename, move, delete)
+│   │   │   ├── DocumentActionMenu.tsx        # Document context menu (download, rename, replace, version history, delete)
+│   │   │   ├── DocumentVersionHistoryModal.tsx # Version history snapshot listing & rollback modal
 │   │   │   ├── MoveDocumentModal.tsx         # Modal for moving document to target folder
 │   │   │   ├── RenameDocumentModal.tsx       # Modal for renaming document
+│   │   │   ├── ReplaceDocumentModal.tsx      # Modal for uploading updated file version
 │   │   │   └── UploadDocumentModal.tsx       # Multipart file drag-and-drop upload modal
 │   │   ├── folders/
 │   │   │   ├── CreateFolderModal.tsx         # Folder creation dialog
@@ -96,7 +104,7 @@ frontend/
 │   │   │   ├── MoveFolderModal.tsx           # Target folder selection & relocation modal
 │   │   │   └── RenameFolderModal.tsx         # Folder rename dialog modal
 │   │   ├── layout/
-│   │   │   ├── MainLayout.tsx                # Master page shell container
+   │   │   ├── MainLayout.tsx                # Master page shell container
 │   │   │   ├── Navbar.tsx                    # Top navigation bar & Cmd+K search focus
 │   │   │   └── Sidebar.tsx                   # Collapsible sidebar & storage meter
 │   │   └── ui/
@@ -114,6 +122,11 @@ frontend/
 │   │   │   │   ├── authSelectors.ts          # Redux auth state selectors
 │   │   │   │   ├── authSlice.ts              # Redux auth slice & thunks
 │   │   │   │   └── authTypes.ts              # Auth state TypeScript interfaces
+│   │   │   ├── documentVersions/
+│   │   │   │   ├── documentVersionApi.ts     # Axios HTTP calls for /api/documents/{id}/versions
+│   │   │   │   ├── documentVersionSelectors.ts # Redux document version state selectors
+│   │   │   │   ├── documentVersionSlice.ts   # Redux document versions slice & thunks
+│   │   │   │   └── documentVersionTypes.ts   # Version history TypeScript interfaces
 │   │   │   ├── documents/
 │   │   │   │   ├── documentApi.ts            # Axios HTTP calls for /api/documents
 │   │   │   │   ├── documentEnums.ts          # Document status & role enums

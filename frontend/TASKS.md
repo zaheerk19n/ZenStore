@@ -15,8 +15,8 @@ This document outlines the current state of the ZenStore Frontend application an
 | **UI Shell & Layout System** | ✅ Completed | Responsive `Navbar`, collapsible `Sidebar`, `MainLayout` container, Toast notifications system |
 | **Folder Management Engine** | ✅ Completed | Redux folder slice, `/api/folders` services, breadcrumbs, folder cards, Create, Rename, Move, Delete modals |
 | **Core Document Management** | ✅ Completed | Redux document slice, `/api/documents` API services, document listing, multi-part file uploads, streaming/download, Rename, Move, Delete modals |
-| **Document Search & Filtering** | 🟡 Client-Side | Real-time client-side search & category filtering; backend query endpoint (`/api/documents/search`) pending |
-| **Document Versioning UI** | ❌ Pending | Version history modal, content replacement (`PUT`), and snapshot restoration (`POST /restore`) pending |
+| **Document Search & Filtering** | ✅ Completed | Backend query endpoint (`/api/documents/search`), category aggregation (`/api/documents/categories`), and search UI integrated |
+| **Document Versioning UI** | ✅ Completed | Redux `documentVersions` slice, version history modal, file replacement (`PUT`), and snapshot restoration (`POST /restore`) |
 | **Document Sharing & Collaboration UI** | ❌ Pending | Share management modal, email role assignment (`VIEWER`/`EDITOR`), & "Shared With Me" tab API pending |
 | **File Previewer & AI Inspector**| ❌ Pending | Modal inline previewer (PDF, image, text, video) & score-based AI keyword inspector drawer pending |
 
@@ -36,12 +36,12 @@ This document outlines the current state of the ZenStore Frontend application an
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 3: Document Management & Core Storage Integration                       | 🟡 IN PROGRESS (Core Done)
+| PHASE 3: Document Management & Core Storage Integration                       | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 4: Document Versioning & Snapshot Restoration                           | ❌ PENDING
+| PHASE 4: Document Versioning & Snapshot Restoration                           | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
@@ -120,12 +120,12 @@ This document outlines the current state of the ZenStore Frontend application an
   - Connected `Dashboard.tsx` to `GET /api/documents` with folder filtering.
   - Render status indicators for AI parsing lifecycle (`PROCESSING` ⏳, `READY` ✅, `FAILED` ❌).
 
-- [ ] **Task 3.4: Real-time Search & Scope Filtering API**
-  - Connect top `Navbar.tsx` search input (`Cmd + K`) to `GET /api/documents/search`.
-  - Support scope selection tabs (`ALL`, `OWNED`, `SHARED`).
+- [x] **Task 3.4: Real-time Search & Scope Filtering API**
+  - Connected top `Navbar.tsx` search input (`Cmd + K`) to `GET /api/documents/search`.
+  - Supported scope selection tabs (`ALL`, `OWNED`, `SHARED`).
 
-- [ ] **Task 3.5: AI Category Aggregation in Sidebar API**
-  - Connect `Sidebar.tsx` AI Categories section to `GET /api/documents/categories`.
+- [x] **Task 3.5: AI Category Aggregation in Sidebar API**
+  - Connected `Sidebar.tsx` AI Categories section to `GET /api/documents/categories`.
   - Display real counts per category (Invoices, Resumes, Legal, Academic, etc.) and support one-click category filtering.
 
 - [x] **Task 3.6: File Operations (Download, Rename, Move, Delete)**
@@ -133,7 +133,6 @@ This document outlines the current state of the ZenStore Frontend application an
   - Implemented document rename modal (`PATCH /api/documents/{id}`).
   - Implemented document move to folder (`POST /api/documents/{id}/move`).
   - Implemented permanent file deletion (`DELETE /api/documents/{id}`).
-  - [ ] Implement manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
 
 ---
 
@@ -141,16 +140,17 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Provide historical version tracking, previewing, and one-click version rollback.
 
-- [ ] **Task 4.1: Redux Versioning Slice & API Services**
-  - Add API handlers for `/api/documents/{id}/versions`.
+- [x] **Task 4.1: Redux Versioning Slice & API Services**
+  - Created `src/redux/features/documentVersions/documentVersionApi.ts` wrapping `/api/documents/{id}/versions` endpoints.
+  - Created `src/redux/features/documentVersions/documentVersionSlice.ts` and selectors to manage version history state.
 
-- [ ] **Task 4.2: Document Content Replacement UI**
-  - Build UI dialog for uploading a new version of an existing document (`PUT /api/documents/{id}/content`).
+- [x] **Task 4.2: Document Content Replacement UI**
+  - Built `ReplaceDocumentModal.tsx` for uploading a new version of an existing document (`PUT /api/documents/{id}/content`).
 
-- [ ] **Task 4.3: Version History Drawer / Modal**
-  - Build Version History modal showing list of past versions (version number, file size, creation timestamp).
-  - Enable historical version download (`GET /api/documents/{id}/versions/{versionId}/content`).
-  - Enable one-click version restoration (`POST /api/documents/{id}/versions/{versionId}/restore`).
+- [x] **Task 4.3: Version History Drawer / Modal**
+  - Built `DocumentVersionHistoryModal.tsx` showing list of past versions (version number, file size, creation timestamp).
+  - Enabled historical version download (`GET /api/documents/{id}/versions/{versionId}/content`).
+  - Enabled one-click version restoration (`POST /api/documents/{id}/versions/{versionId}/restore`).
 
 ---
 
@@ -181,6 +181,7 @@ This document outlines the current state of the ZenStore Frontend application an
 - [ ] **Task 6.2: AI Metadata & Keyword Inspector Sidebar**
   - Build slide-over drawer to view document metadata: Cloudinary resource info, exact mime type, size, upload date, assigned category.
   - Display AI-extracted keyword tags alongside confidence percentage scores (`e.g., balance sheet: 95%`).
+  - Add manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
 
 ---
 
@@ -207,8 +208,9 @@ This document outlines the current state of the ZenStore Frontend application an
 | :--- | :--- | :--- | :---: |
 | **Phase 1: API Infrastructure** | Pre-requisite | All subsequent API phases | ✅ Completed |
 | **Phase 2: Folder Management** | Phase 1 | Folder-based file organization in Phase 3 | ✅ Completed |
-| **Phase 3: Document Management** | Phase 1, Phase 2 | Versioning (Phase 4), Sharing (Phase 5), Viewer (Phase 6) | 🟡 Core Done |
-| **Phase 4: Document Versioning** | Phase 3 | Version rollback capabilities | ❌ Pending |
+| **Phase 3: Document Management** | Phase 1, Phase 2 | Versioning (Phase 4), Sharing (Phase 5), Viewer (Phase 6) | ✅ Completed |
+| **Phase 4: Document Versioning** | Phase 3 | Version rollback capabilities | ✅ Completed |
 | **Phase 5: Document Sharing** | Phase 3 | Multi-user collaboration & shared view | ❌ Pending |
 | **Phase 6: File Preview & AI Inspection** | Phase 3 | High-fidelity file viewing | ❌ Pending |
 | **Phase 7: Profile & UX Polish** | Phases 1–6 | Production readiness | ❌ Pending |
+
