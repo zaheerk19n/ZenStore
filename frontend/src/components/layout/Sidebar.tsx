@@ -10,17 +10,18 @@ import {
   HardDrive,
   ChevronLeft,
   Plus,
+  Users,
 } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 
 import { fetchDocumentCategories } from "../../redux/features/documents/documentSlice";
-
+import { fetchSharedDocuments } from "../../redux/features/documentSharing/documentSharingSlice";
 import {
   selectDocumentCategories,
   selectDocumentCategoriesLoading,
 } from "../../redux/features/documents/documentSelectors";
-
+import { selectSharedDocumentsTotalElements } from "../../redux/features/documentSharing/documentSharingSelectors";
 import {
   fetchRootFolders,
   setActiveFolder,
@@ -66,6 +67,9 @@ export default function Sidebar({
 
   const categories = useAppSelector(selectDocumentCategories);
   const categoriesLoading = useAppSelector(selectDocumentCategoriesLoading);
+  const sharedDocumentsTotal = useAppSelector(
+    selectSharedDocumentsTotalElements,
+  );
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isFoldersOpen, setIsFoldersOpen] = useState(true);
@@ -83,6 +87,15 @@ export default function Sidebar({
     dispatch(fetchDocumentCategories());
   }, [dispatch]);
 
+  useEffect(() => {
+    dispatch(
+      fetchSharedDocuments({
+        page: 0,
+        size: 20,
+      }),
+    );
+  }, [dispatch]);
+
   const primaryNav: NavItem[] = [
     {
       id: "all-files",
@@ -92,8 +105,8 @@ export default function Sidebar({
     {
       id: "shared",
       label: "Shared with Me",
-      icon: Folder,
-      badge: "5",
+      icon: Users,
+      badge: sharedDocumentsTotal > 0 ? sharedDocumentsTotal : undefined,
     },
     {
       id: "recent",

@@ -10,6 +10,7 @@ import ToastContainer from "../ui/ToastContainer";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectToasts } from "../../redux/features/toast/toastSelectors";
 import { removeToast } from "../../redux/features/toast/toastSlice";
+
 import CreateFolderModal from "../folders/CreateFolderModal";
 import UploadDocumentModal from "../documents/UploadDocumentModal";
 
@@ -20,36 +21,69 @@ import { selectActiveFolderId } from "../../redux/features/folders/folderSelecto
 export default function MainLayout() {
   const dispatch = useAppDispatch();
 
-  const [searchScope, setSearchScope] = useState<DocumentSearchScope>("ALL");
+  const [activeSection, setActiveSection] =
+    useState<string>("all-files");
+
+  const [selectedTag, setSelectedTag] =
+    useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] =
+    useState<string>("");
+
+  const [searchScope, setSearchScope] =
+    useState<DocumentSearchScope>("ALL");
+
+  const [viewMode, setViewMode] =
+    useState<"grid" | "list">("grid");
+
+  const [isUploadModalOpen, setIsUploadModalOpen] =
+    useState(false);
+
+  const [isFolderModalOpen, setIsFolderModalOpen] =
+    useState(false);
 
   const toasts = useAppSelector(selectToasts);
+
+  const activeFolderId = useAppSelector(
+    selectActiveFolderId,
+  );
+
+  // ---------------------------------------------------------
+  // TOAST
+  // ---------------------------------------------------------
 
   const handleCloseToast = (id: string) => {
     dispatch(removeToast(id));
   };
 
-  const [activeSection, setActiveSection] = useState<string>("all-files");
-
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
-
-  const [searchQuery, setSearchQuery] = useState<string>("");
-
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-
-  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
-
-  const activeFolderId = useAppSelector(selectActiveFolderId);
+  // ---------------------------------------------------------
+  // SECTION NAVIGATION
+  // ---------------------------------------------------------
 
   const handleSelectSection = (sectionId: string) => {
     setActiveSection(sectionId);
+
+    // Clear category/search state when changing sections.
     setSelectedTag(null);
+    setSearchQuery("");
+    setSearchScope("ALL");
   };
+
+  // ---------------------------------------------------------
+  // CATEGORY FILTER
+  // ---------------------------------------------------------
 
   const handleSelectTag = (tag: string) => {
     setSelectedTag(tag);
+
+    // A category selection should not retain an old text search.
+    setSearchQuery("");
+    setSearchScope("ALL");
   };
+
+  // ---------------------------------------------------------
+  // LOGOUT
+  // ---------------------------------------------------------
 
   const handleLogout = () => {
     console.log("Logging out...");
@@ -63,8 +97,12 @@ export default function MainLayout() {
         searchScope={searchScope}
         onSearch={setSearchQuery}
         onSearchScopeChange={setSearchScope}
-        onUploadClick={() => setIsUploadModalOpen(true)}
-        onCreateFolderClick={() => setIsFolderModalOpen(true)}
+        onUploadClick={() =>
+          setIsUploadModalOpen(true)
+        }
+        onCreateFolderClick={() =>
+          setIsFolderModalOpen(true)
+        }
         onLogout={handleLogout}
       />
 
@@ -75,8 +113,12 @@ export default function MainLayout() {
           activeSection={activeSection}
           onSelectSection={handleSelectSection}
           onSelectTag={handleSelectTag}
-          onCreateFolderClick={() => setIsFolderModalOpen(true)}
-          onUpgradeClick={() => alert("Storage upgrade requested.")}
+          onCreateFolderClick={() =>
+            setIsFolderModalOpen(true)
+          }
+          onUpgradeClick={() =>
+            alert("Storage upgrade requested.")
+          }
         />
 
         {/* CONTENT */}
@@ -89,16 +131,24 @@ export default function MainLayout() {
                 <h1 className="font-serif text-2xl font-bold capitalize text-slate-900">
                   {selectedTag
                     ? `Tag: ${selectedTag}`
-                    : activeSection.replace("-", " ")}
+                    : activeSection.replace(
+                        "-",
+                        " ",
+                      )}
                 </h1>
 
                 {selectedTag && (
                   <button
                     type="button"
-                    onClick={() => setSelectedTag(null)}
+                    onClick={() => {
+                      setSelectedTag(null);
+                      setSearchQuery("");
+                      setSearchScope("ALL");
+                    }}
                     className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 transition-colors hover:bg-slate-200"
                   >
                     <span>Clear Filter</span>
+
                     <X className="h-3 w-3" />
                   </button>
                 )}
@@ -107,7 +157,9 @@ export default function MainLayout() {
               <p className="mt-1 text-xs text-slate-500">
                 {searchQuery
                   ? `Filtering results for "${searchQuery}"`
-                  : "Manage, organize, and inspect your documents securely"}
+                  : activeSection === "shared"
+                    ? "Documents that other users have shared with you"
+                    : "Manage, organize, and inspect your documents securely"}
               </p>
             </div>
 
@@ -143,10 +195,13 @@ export default function MainLayout() {
 
               <button
                 type="button"
-                onClick={() => setIsUploadModalOpen(true)}
+                onClick={() =>
+                  setIsUploadModalOpen(true)
+                }
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-teal-800"
               >
                 <Plus className="h-4 w-4" />
+
                 <span>Add New</span>
               </button>
             </div>
@@ -156,6 +211,7 @@ export default function MainLayout() {
           <div className="min-h-[60vh]">
             <Outlet
               context={{
+                activeSection,
                 searchQuery,
                 searchScope,
                 selectedTag,
@@ -168,18 +224,25 @@ export default function MainLayout() {
       {/* CREATE FOLDER MODAL */}
       <CreateFolderModal
         isOpen={isFolderModalOpen}
-        onClose={() => setIsFolderModalOpen(false)}
+        onClose={() =>
+          setIsFolderModalOpen(false)
+        }
       />
 
       {/* UPLOAD DOCUMENT MODAL */}
       <UploadDocumentModal
         isOpen={isUploadModalOpen}
         activeFolderId={activeFolderId}
-        onClose={() => setIsUploadModalOpen(false)}
+        onClose={() =>
+          setIsUploadModalOpen(false)
+        }
       />
 
       {/* GLOBAL TOASTS */}
-      <ToastContainer toasts={toasts} onClose={handleCloseToast} />
+      <ToastContainer
+        toasts={toasts}
+        onClose={handleCloseToast}
+      />
     </div>
   );
 }

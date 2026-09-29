@@ -27,10 +27,10 @@ export interface SharedDocument {
 }
 
 export interface SharedDocumentPageResponse {
-  content: SharedDocument[];
+  items: SharedDocument[];
   page: number;
   size: number;
-  totalElements: number;
+  totalItems: number;
   totalPages: number;
 }
 

@@ -71,10 +71,10 @@ import type {
 
 interface DashboardProps {
   viewMode?: "grid" | "list";
-  activeSection?: string;
 }
 
 interface DashboardOutletContext {
+  activeSection: string;
   searchQuery: string;
   searchScope: DocumentSearchScope;
   selectedTag: string | null;
@@ -178,13 +178,10 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
   );
 };
 
-const Dashboard = ({
-  viewMode = "grid",
-  activeSection = "all-files",
-}: DashboardProps) => {
+const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   const dispatch = useAppDispatch();
 
-  const { searchQuery, searchScope, selectedTag } =
+  const { activeSection, searchQuery, searchScope, selectedTag } =
     useOutletContext<DashboardOutletContext>();
 
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
@@ -201,6 +198,9 @@ const Dashboard = ({
   const [isVersionHistoryModalOpen, setIsVersionHistoryModalOpen] =
     useState(false);
 
+  const [isRenameDocumentModalOpen, setIsRenameDocumentModalOpen] =
+    useState(false);
+
   const [isMoveDocumentModalOpen, setIsMoveDocumentModalOpen] = useState(false);
   const activeFolderId = useAppSelector(selectActiveFolderId);
   const folders = useAppSelector(selectFolders);
@@ -214,6 +214,12 @@ const Dashboard = ({
 
   const sharedDocuments = useAppSelector(selectSharedDocuments);
   const sharedDocumentsLoading = useAppSelector(selectSharedDocumentsLoading);
+
+  const safeFolders = folders ?? [];
+  const safeFolderChildren = currentFolderChildren ?? [];
+  const safeBreadcrumb = breadcrumb ?? [];
+  const safeDocuments = documents ?? [];
+  const safeSharedDocuments = sharedDocuments ?? [];
 
   // -------------------------------------------------------------------------
   // FOLDER ACTION MODALS
@@ -233,10 +239,14 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   useEffect(() => {
+    if (activeSection === "shared") {
+      return;
+    }
+
     if (activeFolderId) {
       dispatch(fetchFolderChildren(activeFolderId));
     }
-  }, [activeFolderId, dispatch]);
+  }, [activeSection, activeFolderId, dispatch]);
 
   // -------------------------------------------------------------------------
   // LOAD DOCUMENTS FOR CURRENT LOCATION
@@ -257,9 +267,10 @@ const Dashboard = ({
     const normalizedQuery = searchQuery.trim();
 
     const isSearching =
-      normalizedQuery.length > 0 ||
-      selectedTag !== null ||
-      searchScope !== "ALL";
+      activeSection !== "shared" &&
+      (normalizedQuery.length > 0 ||
+        selectedTag !== null ||
+        searchScope !== "ALL");
 
     if (isSearching) {
       dispatch(
@@ -290,9 +301,9 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   const activeFolder =
-    breadcrumb.length > 0
-      ? breadcrumb[breadcrumb.length - 1]
-      : folders.find((folder) => folder.id === activeFolderId);
+    safeBreadcrumb.length > 0
+      ? safeBreadcrumb[safeBreadcrumb.length - 1]
+      : safeFolders.find((folder) => folder.id === activeFolderId);
 
   const isFolderActive =
     activeFolderId !== null && activeFolderId !== undefined;
@@ -332,9 +343,10 @@ const Dashboard = ({
     const normalizedQuery = searchQuery.trim();
 
     const isSearching =
-      normalizedQuery.length > 0 ||
-      selectedTag !== null ||
-      searchScope !== "ALL";
+      activeSection !== "shared" &&
+      (normalizedQuery.length > 0 ||
+        selectedTag !== null ||
+        searchScope !== "ALL");
 
     if (isSearching) {
       await dispatch(
@@ -449,7 +461,14 @@ const Dashboard = ({
 
   const handleRenameDocument = (document: Document) => {
     setSelectedDocument(document);
+    setIsRenameDocumentModalOpen(true);
   };
+
+  const handleCloseRenameDocumentModal = () => {
+    setIsRenameDocumentModalOpen(false);
+    setSelectedDocument(null);
+  };
+
   const handleMoveDocument = (document: Document) => {
     setSelectedDocument(document);
     setIsMoveDocumentModalOpen(true);
@@ -490,19 +509,22 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
   // DOCUMENT FILTERING
   // -------------------------------------------------------------------------
-
   const filteredDocuments =
     activeSection === "shared"
-      ? sharedDocuments.map((item) => item.document)
-      : documents;
+      ? safeSharedDocuments.map((item) => item.document)
+      : safeDocuments;
 
   // -------------------------------------------------------------------------
   // PAGE TITLE
   // -------------------------------------------------------------------------
 
   const getSectionTitle = () => {
-    if (selectedTag) {
+    if (selectedTag && activeSection !== "shared") {
       return `${selectedTag} Documents`;
+    }
+
+    if (activeSection === "shared") {
+      return "Shared with Me";
     }
 
     if (isFolderActive && activeFolder) {
@@ -511,10 +533,6 @@ const Dashboard = ({
 
     if (activeSection === "recent") {
       return "Recent Documents";
-    }
-
-    if (activeSection === "shared") {
-      return "Shared with Me";
     }
 
     if (activeSection === "trash") {
@@ -529,16 +547,16 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   const getSectionDescription = () => {
-    if (searchQuery) {
+    if (searchQuery && activeSection !== "shared") {
       return `Showing results for "${searchQuery}"`;
-    }
-
-    if (isFolderActive && activeFolder) {
-      return `Documents inside ${activeFolder.name}`;
     }
 
     if (activeSection === "shared") {
       return "Documents that other users have shared with you";
+    }
+
+    if (isFolderActive && activeFolder) {
+      return `Documents inside ${activeFolder.name}`;
     }
 
     return "Your latest files and documents";
@@ -661,14 +679,13 @@ const Dashboard = ({
       : childrenLoading || documentsLoading || documentSearch.searching;
 
   const isSearching =
-    searchQuery.trim().length > 0 ||
-    selectedTag !== null ||
-    searchScope !== "ALL";
+    activeSection !== "shared" &&
+    (searchQuery.trim().length > 0 ||
+      selectedTag !== null ||
+      searchScope !== "ALL");
 
   const hasFolders =
-    activeSection !== "shared" &&
-    !isSearching &&
-    currentFolderChildren.length > 0;
+    activeSection !== "shared" && !isSearching && safeFolderChildren.length > 0;
 
   const hasDocuments = filteredDocuments.length > 0;
 
@@ -723,7 +740,9 @@ const Dashboard = ({
           </p>
 
           <p className="mt-1 text-2xl font-bold text-slate-900">
-            {documents.length}
+            {activeSection === "shared"
+              ? safeSharedDocuments.length
+              : safeDocuments.length}
           </p>
         </div>
 
@@ -740,7 +759,7 @@ const Dashboard = ({
           <p className="mt-4 text-xs font-medium text-slate-500">Folders</p>
 
           <p className="mt-1 text-2xl font-bold text-slate-900">
-            {isFolderActive ? currentFolderChildren.length : folders.length}
+            {isFolderActive ? safeFolderChildren.length : safeFolders.length}
           </p>
         </div>
 
@@ -759,7 +778,9 @@ const Dashboard = ({
           </p>
 
           <p className="mt-1 text-2xl font-bold text-slate-900">
-            {documents.length}
+            {activeSection === "shared"
+              ? safeSharedDocuments.length
+              : safeDocuments.length}
           </p>
         </div>
 
@@ -788,9 +809,9 @@ const Dashboard = ({
       {/* DOCUMENTS / FOLDERS */}
       <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
         <div className="border-b border-slate-100 px-5 py-4">
-          {isFolderActive && (
+          {isFolderActive && activeSection !== "shared" && (
             <div className="mb-3">
-              <FolderBreadcrumb breadcrumb={breadcrumb} />
+              <FolderBreadcrumb breadcrumb={safeBreadcrumb} />
             </div>
           )}
 
@@ -832,17 +853,21 @@ const Dashboard = ({
             <h4 className="mt-3 text-sm font-semibold text-slate-800">
               {hasSearchOrFilter
                 ? "No matching documents"
-                : isFolderActive
-                  ? "Empty folder"
-                  : "No documents or folders yet"}
+                : activeSection === "shared"
+                  ? "No shared documents"
+                  : isFolderActive
+                    ? "Empty folder"
+                    : "No documents or folders yet"}
             </h4>
 
             <p className="mt-1 text-xs text-slate-500">
               {hasSearchOrFilter
                 ? "No documents match your current search or category filter."
-                : isFolderActive
-                  ? "This folder does not contain any folders or documents yet."
-                  : "Upload a document or create a folder to get started."}
+                : activeSection === "shared"
+                  ? "Documents shared with you will appear here."
+                  : isFolderActive
+                    ? "This folder does not contain any folders or documents yet."
+                    : "Upload a document or create a folder to get started."}
             </p>
           </div>
         ) : (
@@ -850,9 +875,9 @@ const Dashboard = ({
             {/* FOLDERS */}
             {activeSection !== "shared" &&
               !isSearching &&
-              currentFolderChildren.length > 0 && (
+              safeFolderChildren.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {currentFolderChildren.map((folder) => (
+                  {safeFolderChildren.map((folder) => (
                     <FolderCard
                       key={folder.id}
                       id={folder.id}
@@ -869,9 +894,11 @@ const Dashboard = ({
             {/* DOCUMENTS */}
             {filteredDocuments.length > 0 && (
               <>
-                {!isSearching && currentFolderChildren.length > 0 && (
-                  <div className="border-t border-slate-100" />
-                )}
+                {activeSection !== "shared" &&
+                  !isSearching &&
+                  safeFolderChildren.length > 0 && (
+                    <div className="border-t border-slate-100" />
+                  )}
 
                 {viewMode === "list" ? (
                   <div className="divide-y divide-slate-100">
@@ -922,18 +949,15 @@ const Dashboard = ({
       )}
 
       {/* RENAME DOCUMENT MODAL */}
-      {selectedDocument &&
-        !isMoveDocumentModalOpen &&
-        !isReplaceModalOpen &&
-        !isVersionHistoryModalOpen && (
-          <RenameDocumentModal
-            isOpen={selectedDocument !== null}
-            documentId={selectedDocument.id}
-            currentName={selectedDocument.name}
-            onClose={() => setSelectedDocument(null)}
-            onSuccess={refreshFolderContents}
-          />
-        )}
+      {selectedDocument && isRenameDocumentModalOpen && (
+        <RenameDocumentModal
+          isOpen={isRenameDocumentModalOpen}
+          documentId={selectedDocument.id}
+          currentName={selectedDocument.name}
+          onClose={handleCloseRenameDocumentModal}
+          onSuccess={refreshFolderContents}
+        />
+      )}
 
       {/* REPLACE DOCUMENT MODAL */}
       {selectedDocument && isReplaceModalOpen && (
@@ -960,6 +984,7 @@ const Dashboard = ({
         <ShareDocumentModal
           document={shareDocument}
           onClose={() => setShareDocument(null)}
+          onSuccess={refreshFolderContents}
         />
       )}
 

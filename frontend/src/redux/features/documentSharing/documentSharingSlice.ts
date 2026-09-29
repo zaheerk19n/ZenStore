@@ -373,8 +373,9 @@ const documentSharingSlice = createSlice({
         (state, action) => {
           state.sharedDocumentsLoading = false;
 
+          // Backend returns "items"
           state.sharedDocuments =
-            action.payload.content;
+            action.payload.items;
 
           state.sharedDocumentsPage =
             action.payload.page;
@@ -382,8 +383,9 @@ const documentSharingSlice = createSlice({
           state.sharedDocumentsSize =
             action.payload.size;
 
+          // Backend returns "totalItems"
           state.sharedDocumentsTotalElements =
-            action.payload.totalElements;
+            action.payload.totalItems;
 
           state.sharedDocumentsTotalPages =
             action.payload.totalPages;
