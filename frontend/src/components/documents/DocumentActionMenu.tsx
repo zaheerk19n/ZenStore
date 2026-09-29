@@ -8,32 +8,41 @@ import {
   FolderInput,
   FileUp,
   History,
+  Share2,
+  Users,
 } from "lucide-react";
 
 import type { Document } from "../../redux/features/documents/documentTypes";
 
 interface DocumentActionMenuProps {
   document: Document;
-  onView: (document: Document) => void;
-  onDownload: (document: Document) => void;
+
+  onView?: (document: Document) => void;
+  onDownload?: (document: Document) => void;
+
+  onVersionHistory?: (document: Document) => void;
+  onReplace?: (document: Document) => void;
   onRename?: (document: Document) => void;
   onMove?: (document: Document) => void;
-  onReplace?: (document: Document) => void;
-  onVersionHistory?: (document: Document) => void;
   onReprocess?: (document: Document) => void;
   onDelete?: (document: Document) => void;
+
+  onShare?: (document: Document) => void;
+  onManageAccess?: (document: Document) => void;
 }
 
 const DocumentActionMenu = ({
   document,
   onView,
   onDownload,
+  onVersionHistory,
+  onReplace,
   onRename,
   onMove,
-  onReplace,
-  onVersionHistory,
   onReprocess,
   onDelete,
+  onShare,
+  onManageAccess,
 }: DocumentActionMenuProps) => {
   const canEdit =
     document.myAccess === "OWNER" ||
@@ -72,7 +81,7 @@ const DocumentActionMenu = ({
             top-full
             z-30
             mt-2
-            w-48
+            w-52
             overflow-hidden
             rounded-xl
             border
@@ -83,56 +92,63 @@ const DocumentActionMenu = ({
           "
         >
           {/* VIEW */}
-          <button
-            type="button"
-            onClick={() => onView(document)}
-            className="
-              flex
-              w-full
-              items-center
-              gap-2.5
-              rounded-lg
-              px-3
-              py-2
-              text-left
-              text-sm
-              text-slate-600
-              transition-colors
-              hover:bg-slate-50
-              hover:text-slate-800
-            "
-          >
-            <Eye className="h-4 w-4 text-slate-400" />
-            <span>View</span>
-          </button>
+          {onView && (
+            <button
+              type="button"
+              onClick={() => onView(document)}
+              className="
+                flex
+                w-full
+                items-center
+                gap-2.5
+                rounded-lg
+                px-3
+                py-2
+                text-left
+                text-sm
+                text-slate-600
+                transition-colors
+                hover:bg-slate-50
+                hover:text-slate-800
+              "
+            >
+              <Eye className="h-4 w-4 text-slate-400" />
+              <span>View</span>
+            </button>
+          )}
 
           {/* DOWNLOAD */}
-          <button
-            type="button"
-            onClick={() => onDownload(document)}
-            className="
-              flex
-              w-full
-              items-center
-              gap-2.5
-              rounded-lg
-              px-3
-              py-2
-              text-left
-              text-sm
-              text-slate-600
-              transition-colors
-              hover:bg-slate-50
-              hover:text-slate-800
-            "
-          >
-            <Download className="h-4 w-4 text-slate-400" />
-            <span>Download</span>
-          </button>
+          {onDownload && (
+            <button
+              type="button"
+              onClick={() => onDownload(document)}
+              className="
+                flex
+                w-full
+                items-center
+                gap-2.5
+                rounded-lg
+                px-3
+                py-2
+                text-left
+                text-sm
+                text-slate-600
+                transition-colors
+                hover:bg-slate-50
+                hover:text-slate-800
+              "
+            >
+              <Download className="h-4 w-4 text-slate-400" />
+              <span>Download</span>
+            </button>
+          )}
 
           {/* EDIT ACTIONS */}
           {canEdit &&
-            (onRename || onMove || onReplace || onVersionHistory) && (
+            (onRename ||
+              onMove ||
+              onReplace ||
+              onVersionHistory) && (
               <>
                 <div className="my-1 border-t border-slate-100" />
 
@@ -218,7 +234,9 @@ const DocumentActionMenu = ({
                 {onVersionHistory && (
                   <button
                     type="button"
-                    onClick={() => onVersionHistory(document)}
+                    onClick={() =>
+                      onVersionHistory(document)
+                    }
                     className="
                       flex
                       w-full
@@ -242,63 +260,126 @@ const DocumentActionMenu = ({
               </>
             )}
 
+          {/* SHARING */}
+          {canManage &&
+            (onShare || onManageAccess) && (
+              <>
+                <div className="my-1 border-t border-slate-100" />
+
+                {/* SHARE */}
+                {onShare && (
+                  <button
+                    type="button"
+                    onClick={() => onShare(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-teal-50
+                      hover:text-teal-700
+                    "
+                  >
+                    <Share2 className="h-4 w-4 text-teal-500" />
+                    <span>Share</span>
+                  </button>
+                )}
+
+                {/* MANAGE ACCESS */}
+                {onManageAccess && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onManageAccess(document)
+                    }
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-teal-50
+                      hover:text-teal-700
+                    "
+                  >
+                    <Users className="h-4 w-4 text-teal-500" />
+                    <span>Manage Access</span>
+                  </button>
+                )}
+              </>
+            )}
+
           {/* MANAGEMENT ACTIONS */}
-          {canManage && (onReprocess || onDelete) && (
-            <>
-              <div className="my-1 border-t border-slate-100" />
+          {canManage &&
+            (onReprocess || onDelete) && (
+              <>
+                <div className="my-1 border-t border-slate-100" />
 
-              {/* REPROCESS */}
-              {onReprocess && (
-                <button
-                  type="button"
-                  onClick={() => onReprocess(document)}
-                  className="
-                    flex
-                    w-full
-                    items-center
-                    gap-2.5
-                    rounded-lg
-                    px-3
-                    py-2
-                    text-left
-                    text-sm
-                    text-slate-600
-                    transition-colors
-                    hover:bg-slate-50
-                    hover:text-slate-800
-                  "
-                >
-                  <RefreshCw className="h-4 w-4 text-slate-400" />
-                  <span>Reprocess</span>
-                </button>
-              )}
+                {/* REPROCESS */}
+                {onReprocess && (
+                  <button
+                    type="button"
+                    onClick={() => onReprocess(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-slate-600
+                      transition-colors
+                      hover:bg-slate-50
+                      hover:text-slate-800
+                    "
+                  >
+                    <RefreshCw className="h-4 w-4 text-slate-400" />
+                    <span>Reprocess</span>
+                  </button>
+                )}
 
-              {/* DELETE */}
-              {onDelete && (
-                <button
-                  type="button"
-                  onClick={() => onDelete(document)}
-                  className="
-                    flex
-                    w-full
-                    items-center
-                    gap-2.5
-                    rounded-lg
-                    px-3
-                    py-2
-                    text-left
-                    text-sm
-                    text-red-600
-                    transition-colors
-                    hover:bg-red-50
-                  "
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>Delete</span>
-                </button>
-              )}
-            </>
-          )}
+                {/* DELETE */}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(document)}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2.5
+                      rounded-lg
+                      px-3
+                      py-2
+                      text-left
+                      text-sm
+                      text-red-600
+                      transition-colors
+                      hover:bg-red-50
+                    "
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete</span>
+                  </button>
+                )}
+              </>
+            )}
         </div>
       </details>
     </div>

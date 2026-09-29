@@ -12,9 +12,19 @@ import {
   ArrowUpRight,
   Sparkles,
 } from "lucide-react";
+
 import { showToast } from "../redux/features/toast/toastSlice";
 import ReplaceDocumentModal from "../components/documents/ReplaceDocumentModal";
 import DocumentVersionHistoryModal from "../components/documents/DocumentVersionHistoryModal";
+import ShareDocumentModal from "../components/documents/ShareDocumentModal";
+import ManageCollaboratorsModal from "../components/documents/ManageCollaboratorsModal";
+
+import { fetchSharedDocuments } from "../redux/features/documentSharing/documentSharingSlice";
+
+import {
+  selectSharedDocuments,
+  selectSharedDocumentsLoading,
+} from "../redux/features/documentSharing/documentSharingSelectors";
 
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import RenameDocumentModal from "../components/documents/RenameDocumentModal";
@@ -181,6 +191,11 @@ const Dashboard = ({
     null,
   );
 
+  const [shareDocument, setShareDocument] = useState<Document | null>(null);
+
+  const [manageCollaboratorsDocument, setManageCollaboratorsDocument] =
+    useState<Document | null>(null);
+
   const [isReplaceModalOpen, setIsReplaceModalOpen] = useState(false);
 
   const [isVersionHistoryModalOpen, setIsVersionHistoryModalOpen] =
@@ -196,6 +211,9 @@ const Dashboard = ({
   const documents = useAppSelector(selectDocuments);
   const documentsLoading = useAppSelector(selectDocumentsLoading);
   const documentSearch = useAppSelector(selectDocumentSearch);
+
+  const sharedDocuments = useAppSelector(selectSharedDocuments);
+  const sharedDocumentsLoading = useAppSelector(selectSharedDocumentsLoading);
 
   // -------------------------------------------------------------------------
   // FOLDER ACTION MODALS
@@ -225,6 +243,17 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   useEffect(() => {
+    if (activeSection === "shared") {
+      dispatch(
+        fetchSharedDocuments({
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
+
     const normalizedQuery = searchQuery.trim();
 
     const isSearching =
@@ -247,7 +276,14 @@ const Dashboard = ({
     }
 
     dispatch(fetchDocuments(activeFolderId));
-  }, [activeFolderId, searchQuery, selectedTag, searchScope, dispatch]);
+  }, [
+    activeSection,
+    activeFolderId,
+    searchQuery,
+    selectedTag,
+    searchScope,
+    dispatch,
+  ]);
 
   // -------------------------------------------------------------------------
   // ACTIVE FOLDER
@@ -275,6 +311,17 @@ const Dashboard = ({
   // -------------------------------------------------------------------------
 
   const refreshFolderContents = async () => {
+    if (activeSection === "shared") {
+      await dispatch(
+        fetchSharedDocuments({
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
+
     if (activeFolderId) {
       await dispatch(fetchFolderChildren(activeFolderId));
       await dispatch(fetchFolderPath(activeFolderId));
@@ -432,11 +479,22 @@ const Dashboard = ({
     setIsMoveDocumentModalOpen(false);
     setSelectedDocument(null);
   };
+
+  const handleShareDocument = (document: Document) => {
+    setShareDocument(document);
+  };
+
+  const handleManageAccess = (document: Document) => {
+    setManageCollaboratorsDocument(document);
+  };
   // -------------------------------------------------------------------------
   // DOCUMENT FILTERING
   // -------------------------------------------------------------------------
 
-  const filteredDocuments = documents;
+  const filteredDocuments =
+    activeSection === "shared"
+      ? sharedDocuments.map((item) => item.document)
+      : documents;
 
   // -------------------------------------------------------------------------
   // PAGE TITLE
@@ -477,6 +535,10 @@ const Dashboard = ({
 
     if (isFolderActive && activeFolder) {
       return `Documents inside ${activeFolder.name}`;
+    }
+
+    if (activeSection === "shared") {
+      return "Documents that other users have shared with you";
     }
 
     return "Your latest files and documents";
@@ -530,6 +592,8 @@ const Dashboard = ({
           onMove={handleMoveDocument}
           onReplace={handleReplaceDocument}
           onVersionHistory={handleVersionHistory}
+          onShare={handleShareDocument}
+          onManageAccess={handleManageAccess}
         />
       </div>
     );
@@ -560,6 +624,8 @@ const Dashboard = ({
             onMove={handleMoveDocument}
             onReplace={handleReplaceDocument}
             onVersionHistory={handleVersionHistory}
+            onShare={handleShareDocument}
+            onManageAccess={handleManageAccess}
           />
         </div>
 
@@ -590,14 +656,20 @@ const Dashboard = ({
   };
 
   const contentLoading =
-    childrenLoading || documentsLoading || documentSearch.searching;
+    activeSection === "shared"
+      ? sharedDocumentsLoading
+      : childrenLoading || documentsLoading || documentSearch.searching;
 
   const isSearching =
     searchQuery.trim().length > 0 ||
     selectedTag !== null ||
     searchScope !== "ALL";
 
-  const hasFolders = !isSearching && currentFolderChildren.length > 0;
+  const hasFolders =
+    activeSection !== "shared" &&
+    !isSearching &&
+    currentFolderChildren.length > 0;
+
   const hasDocuments = filteredDocuments.length > 0;
 
   const hasContent = hasFolders || hasDocuments;
@@ -776,21 +848,23 @@ const Dashboard = ({
         ) : (
           <>
             {/* FOLDERS */}
-            {!isSearching && currentFolderChildren.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {currentFolderChildren.map((folder) => (
-                  <FolderCard
-                    key={folder.id}
-                    id={folder.id}
-                    name={folder.name}
-                    onClick={handleFolderClick}
-                    onRename={handleRenameFolder}
-                    onMove={handleMoveFolder}
-                    onDelete={handleDeleteFolder}
-                  />
-                ))}
-              </div>
-            )}
+            {activeSection !== "shared" &&
+              !isSearching &&
+              currentFolderChildren.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {currentFolderChildren.map((folder) => (
+                    <FolderCard
+                      key={folder.id}
+                      id={folder.id}
+                      name={folder.name}
+                      onClick={handleFolderClick}
+                      onRename={handleRenameFolder}
+                      onMove={handleMoveFolder}
+                      onDelete={handleDeleteFolder}
+                    />
+                  ))}
+                </div>
+              )}
 
             {/* DOCUMENTS */}
             {filteredDocuments.length > 0 && (
@@ -878,6 +952,22 @@ const Dashboard = ({
           documentName={selectedDocument.name}
           onClose={handleCloseVersionHistoryModal}
           onSuccess={refreshFolderContents}
+        />
+      )}
+
+      {/* SHARE DOCUMENT MODAL */}
+      {shareDocument && (
+        <ShareDocumentModal
+          document={shareDocument}
+          onClose={() => setShareDocument(null)}
+        />
+      )}
+
+      {/* MANAGE COLLABORATORS MODAL */}
+      {manageCollaboratorsDocument && (
+        <ManageCollaboratorsModal
+          document={manageCollaboratorsDocument}
+          onClose={() => setManageCollaboratorsDocument(null)}
         />
       )}
 
