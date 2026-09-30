@@ -9,7 +9,6 @@ import {
   Clock3,
   HardDrive,
   Folder,
-  ArrowUpRight,
   Sparkles,
   X,
   Grid,
@@ -59,6 +58,7 @@ import {
 
 import {
   fetchDocuments,
+  fetchRecentDocuments,
   searchDocuments,
 } from "../redux/features/documents/documentSlice";
 
@@ -68,6 +68,8 @@ import {
   selectDocuments,
   selectDocumentsLoading,
   selectDocumentSearch,
+  selectRecentDocuments,
+  selectRecentDocumentsLoading,
 } from "../redux/features/documents/documentSelectors";
 
 import FolderCard from "../components/folders/FolderCard";
@@ -278,6 +280,10 @@ const Dashboard = () => {
 
   const documentsLoading = useAppSelector(selectDocumentsLoading);
 
+  const recentDocuments = useAppSelector(selectRecentDocuments);
+
+  const recentDocumentsLoading = useAppSelector(selectRecentDocumentsLoading);
+
   const documentSearch = useAppSelector(selectDocumentSearch);
 
   const sharedDocuments = useAppSelector(selectSharedDocuments);
@@ -312,10 +318,26 @@ const Dashboard = () => {
   // LOAD DOCUMENTS
   // -------------------------------------------------------------------------
 
+  // -------------------------------------------------------------------------
+  // LOAD DOCUMENTS
+  // -------------------------------------------------------------------------
+
   useEffect(() => {
     if (activeSection === "shared") {
       dispatch(
         fetchSharedDocuments({
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
+
+    // Recent Activity has its own document source.
+    if (activeSection === "recent") {
+      dispatch(
+        fetchRecentDocuments({
           page: 0,
           size: 20,
         }),
@@ -354,6 +376,23 @@ const Dashboard = () => {
     searchScope,
     dispatch,
   ]);
+
+  // -------------------------------------------------------------------------
+  // LOAD RECENT DOCUMENTS
+  // -------------------------------------------------------------------------
+
+  useEffect(() => {
+    if (activeSection !== "all-files") {
+      return;
+    }
+
+    dispatch(
+      fetchRecentDocuments({
+        page: 0,
+        size: 6,
+      }),
+    );
+  }, [activeSection, dispatch]);
 
   // -------------------------------------------------------------------------
   // LOAD STORAGE STATS
@@ -443,6 +482,15 @@ const Dashboard = () => {
       );
     } else {
       await dispatch(fetchDocuments(activeFolderId));
+    }
+
+    if (activeSection === "all-files") {
+      await dispatch(
+        fetchRecentDocuments({
+          page: 0,
+          size: 6,
+        }),
+      );
     }
   };
 
@@ -586,51 +634,9 @@ const Dashboard = () => {
   const filteredDocuments =
     activeSection === "shared"
       ? safeSharedDocuments.map((item) => item.document)
-      : safeDocuments;
-
-  // -------------------------------------------------------------------------
-  // SECTION TITLES
-  // -------------------------------------------------------------------------
-
-  const getRecentSectionTitle = () => {
-    if (selectedTag && activeSection !== "shared") {
-      return `${selectedTag} Documents`;
-    }
-
-    if (activeSection === "shared") {
-      return "Shared with Me";
-    }
-
-    if (isFolderActive && activeFolder) {
-      return activeFolder.name;
-    }
-
-    if (activeSection === "recent") {
-      return "Recent Documents";
-    }
-
-    if (activeSection === "trash") {
-      return "Trash";
-    }
-
-    return "Recent Documents";
-  };
-
-  const getRecentSectionDescription = () => {
-    if (searchQuery && activeSection !== "shared") {
-      return `Showing results for "${searchQuery}"`;
-    }
-
-    if (activeSection === "shared") {
-      return "Documents that other users have shared with you";
-    }
-
-    if (isFolderActive && activeFolder) {
-      return `Documents inside ${activeFolder.name}`;
-    }
-
-    return "Your latest files and documents";
-  };
+      : activeSection === "recent"
+        ? recentDocuments
+        : safeDocuments;
 
   // -------------------------------------------------------------------------
   // DOCUMENT LIST ITEM
@@ -752,7 +758,9 @@ const Dashboard = () => {
   const contentLoading =
     activeSection === "shared"
       ? sharedDocumentsLoading
-      : childrenLoading || documentsLoading || documentSearch.searching;
+      : activeSection === "recent"
+        ? recentDocumentsLoading
+        : childrenLoading || documentsLoading || documentSearch.searching;
 
   const isSearching =
     activeSection !== "shared" &&
@@ -761,7 +769,10 @@ const Dashboard = () => {
       searchScope !== "ALL");
 
   const hasFolders =
-    activeSection !== "shared" && !isSearching && safeFolderChildren.length > 0;
+    activeSection !== "shared" &&
+    activeSection !== "recent" &&
+    !isSearching &&
+    safeFolderChildren.length > 0;
 
   const hasDocuments = filteredDocuments.length > 0;
 
@@ -859,13 +870,11 @@ const Dashboard = () => {
 
             <div className="min-w-0">
               <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                Recently Added
+                Recent
               </p>
 
               <p className="text-lg font-bold text-slate-900">
-                {activeSection === "shared"
-                  ? safeSharedDocuments.length
-                  : safeDocuments.length}
+                {recentDocuments.length}
               </p>
             </div>
           </div>
@@ -925,11 +934,13 @@ const Dashboard = () => {
                 <h3 className="font-serif text-lg font-bold uppercase text-slate-900">
                   {activeSection === "shared"
                     ? "Shared with Me"
-                    : selectedTag
-                      ? `${selectedTag} Documents`
-                      : isFolderActive && activeFolder
-                        ? activeFolder.name
-                        : "All Files"}
+                    : activeSection === "recent"
+                      ? "Recent Activity"
+                      : selectedTag
+                        ? `${selectedTag} Documents`
+                        : isFolderActive && activeFolder
+                          ? activeFolder.name
+                          : "All Files"}
                 </h3>
 
                 {selectedTag && activeSection !== "shared" && (
@@ -950,9 +961,11 @@ const Dashboard = () => {
                   ? `Filtering results for "${searchQuery}"`
                   : activeSection === "shared"
                     ? "Documents that other users have shared with you"
-                    : isFolderActive && activeFolder
-                      ? `Documents inside ${activeFolder.name}`
-                      : "Manage, organize, and inspect your documents securely"}
+                    : activeSection === "recent"
+                      ? "Your most recently updated documents"
+                      : isFolderActive && activeFolder
+                        ? `Documents inside ${activeFolder.name}`
+                        : "Manage, organize, and inspect your documents securely"}
               </p>
             </div>
 
@@ -1002,29 +1015,6 @@ const Dashboard = () => {
         </div>
 
         {/* ============================================================ */}
-        {/* RECENT DOCUMENTS SUBHEADER                                    */}
-        {/* ============================================================ */}
-
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <div className="min-w-0">
-            <h4 className="font-serif text-base font-bold text-slate-900">
-              {getRecentSectionTitle()}
-            </h4>
-
-            <p className="mt-0.5 truncate text-[11px] text-slate-500">
-              {getRecentSectionDescription()}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className="shrink-0 text-xs font-semibold text-teal-700 transition-colors hover:text-teal-800"
-          >
-            View all
-          </button>
-        </div>
-
-        {/* ============================================================ */}
         {/* CONTENT                                                       */}
         {/* ============================================================ */}
 
@@ -1047,9 +1037,11 @@ const Dashboard = () => {
                 ? "No matching documents"
                 : activeSection === "shared"
                   ? "No shared documents"
-                  : isFolderActive
-                    ? "Empty folder"
-                    : "No documents or folders yet"}
+                  : activeSection === "recent"
+                    ? "No recent documents"
+                    : isFolderActive
+                      ? "Empty folder"
+                      : "No documents or folders yet"}
             </h4>
 
             <p className="mt-1 text-xs text-slate-500">
@@ -1057,9 +1049,11 @@ const Dashboard = () => {
                 ? "No documents match your current search or category filter."
                 : activeSection === "shared"
                   ? "Documents shared with you will appear here."
-                  : isFolderActive
-                    ? "This folder does not contain any folders or documents yet."
-                    : "Upload a document or create a folder to get started."}
+                  : activeSection === "recent"
+                    ? "Your recently updated documents will appear here."
+                    : isFolderActive
+                      ? "This folder does not contain any folders or documents yet."
+                      : "Upload a document or create a folder to get started."}
             </p>
           </div>
         ) : (
@@ -1069,6 +1063,7 @@ const Dashboard = () => {
             {/* ======================================================== */}
 
             {activeSection !== "shared" &&
+              activeSection !== "recent" &&
               !isSearching &&
               safeFolderChildren.length > 0 && (
                 <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1093,6 +1088,7 @@ const Dashboard = () => {
             {filteredDocuments.length > 0 && (
               <>
                 {activeSection !== "shared" &&
+                  activeSection !== "recent" &&
                   !isSearching &&
                   safeFolderChildren.length > 0 && (
                     <div className="border-t border-slate-100" />
@@ -1112,6 +1108,51 @@ const Dashboard = () => {
           </>
         )}
       </section>
+      {/* ================================================================ */}
+      {/* RECENT DOCUMENTS                                                 */}
+      {/* ================================================================ */}
+
+      {activeSection === "all-files" && (
+        <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+          <div className="border-b border-slate-100 px-5 py-3">
+            <div className="min-w-0">
+              <h3 className="font-serif text-base font-bold text-slate-900">
+                Recent Documents
+              </h3>
+
+              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                Your latest updated documents
+              </p>
+            </div>
+          </div>
+
+          {recentDocumentsLoading ? (
+            renderLoadingSkeletons(viewMode)
+          ) : recentDocuments.length === 0 ? (
+            <div className="p-8 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
+                <Clock3 className="h-5 w-5" />
+              </div>
+
+              <p className="mt-3 text-xs font-medium text-slate-600">
+                No recent documents
+              </p>
+
+              <p className="mt-1 text-[11px] text-slate-400">
+                Your recently updated documents will appear here.
+              </p>
+            </div>
+          ) : viewMode === "list" ? (
+            <div className="divide-y divide-slate-100">
+              {recentDocuments.map(renderDocumentListItem)}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {recentDocuments.map(renderDocumentGridItem)}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ================================================================ */}
       {/* AI INFORMATION — COMPACT                                        */}

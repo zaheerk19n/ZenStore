@@ -6,33 +6,21 @@ export type DocumentSearchScope = "ALL" | "OWNED" | "SHARED";
 
 export interface Document {
   id: string;
-
   name: string;
-
   mimeType: string;
-
   sizeBytes: number;
-
   category: string | null;
-
   status: DocumentStatus;
-
   keywords: string[];
-
   ownerId: string;
-
   folderId: string | null;
-
   myAccess: DocumentRole;
-
   createdAt: string;
-
   updatedAt: string;
 }
 
 export interface UploadDocumentRequest {
   file: File;
-
   folderId?: string | null;
 }
 
@@ -46,39 +34,29 @@ export interface MoveDocumentRequest {
 
 export interface DocumentSearchState {
   query: string;
-
   category: string | null;
-
   scope: DocumentSearchScope;
-
   page: number;
-
   size: number;
-
   totalElements: number;
-
   totalPages: number;
-
   searching: boolean;
 }
 
 export interface DocumentState {
   documents: Document[];
 
+  recentDocuments: Document[];
+  recentDocumentsLoading: boolean;
+
   loading: boolean;
-
   uploading: boolean;
-
   replacing: boolean;
-
   renaming: boolean;
-
   moving: boolean;
-
   reprocessing: boolean;
 
   categories: CategoryCount[];
-
   categoriesLoading: boolean;
 
   search: DocumentSearchState;
@@ -88,6 +66,5 @@ export interface DocumentState {
 
 export interface CategoryCount {
   category: string;
-
   count: number;
 }

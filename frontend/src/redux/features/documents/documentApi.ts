@@ -208,3 +208,24 @@ export const reprocessDocumentApi = async (
 
   return response.data;
 };
+
+// -------------------------------------------------------------------------
+// RECENT DOCUMENTS
+// -------------------------------------------------------------------------
+
+export const getRecentDocumentsApi = async (
+  page = 0,
+  size = 6,
+): Promise<DocumentPageResponse> => {
+  const response = await api.get<DocumentPageResponse>(
+    "/api/documents/recent",
+    {
+      params: {
+        page,
+        size,
+      },
+    },
+  );
+
+  return response.data;
+};

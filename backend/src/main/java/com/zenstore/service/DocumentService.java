@@ -229,6 +229,35 @@ public class DocumentService {
     public List<CategoryCount> categories(UUID userId) {
         return documentRepository.categoryCounts(userId);
     }
+
+    public Page<DocumentResponse> recent(
+        UUID userId,
+        int page,
+        int size
+) {
+    if (page < 0) {
+        throw new IllegalArgumentException("Page must be >= 0");
+    }
+
+    if (size < 1 || size > 100) {
+        throw new IllegalArgumentException("Size must be between 1 and 100");
+    }
+
+    Pageable pageable = PageRequest.of(page, size);
+
+    Page<Document> documents =
+            documentRepository.findByOwnerIdOrderByUpdatedAtDesc(
+                    userId,
+                    pageable
+            );
+
+    return documents.map(document ->
+            mapper.toResponse(
+                    document,
+                    DocumentRole.OWNER
+            )
+    );
+}
     // -------------------------------------------------------------------------
     // GET
     // -------------------------------------------------------------------------

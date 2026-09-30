@@ -18,8 +18,10 @@ public class AdminController {
     private final UserService userService;
 
     @GetMapping("/storage-stats")
-    @PreAuthorize("hasAuthority('ADMIN')")
-    public AdminStorageStatsResponse getStorageStats(@AuthenticationPrincipal AuthUser principal) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public AdminStorageStatsResponse getStorageStats(
+            @AuthenticationPrincipal AuthUser principal
+    ) {
         return userService.getAdminStorageStats(principal.id());
     }
 }

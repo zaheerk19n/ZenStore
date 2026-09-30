@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +20,11 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             UUID ownerId,
             Pageable pageable
     );
+
+    Page<Document> findByOwnerIdOrderByUpdatedAtDesc(
+        UUID ownerId,
+        Pageable pageable
+);
 
     Page<Document> findByOwnerIdAndNameContainingIgnoreCase(
             UUID ownerId,
@@ -62,10 +66,26 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
                         where p.documentId = d.id
                           and p.userId = :userId
                    )))
-              and (:folderMode = 0
-                   or (d.ownerId = :userId
-                       and ((:folderMode = 1 and d.folderId is null)
-                            or (:folderMode = 2 and d.folderId = :folderId))))
+              and (
+    :folderMode = 0
+
+    or (
+        :folderMode = 1
+        and (
+            (d.ownerId = :userId and d.folderId is null)
+            or (
+                :includeShared = true
+                and d.ownerId <> :userId
+            )
+        )
+    )
+
+    or (
+        :folderMode = 2
+        and d.ownerId = :userId
+        and d.folderId = :folderId
+    )
+)
               and (:filterCategory = false
                    or lower(d.category) = :category)
               and (:filterText = false

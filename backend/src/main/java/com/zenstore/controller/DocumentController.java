@@ -66,9 +66,9 @@ public class DocumentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return documentService.search(
+                return documentService.search(
                 user.id(),
-                SearchScope.OWNED,
+                SearchScope.ALL,
                 q,
                 category,
                 root,
@@ -112,6 +112,21 @@ public class DocumentController {
     ) {
         return documentService.categories(user.id());
     }
+        /**
+         * Returns the caller's most recently updated documents.
+         */
+        @GetMapping("/recent")
+        public Object recent(
+                @AuthenticationPrincipal AuthUser user,
+                @RequestParam(defaultValue = "0") int page,
+                @RequestParam(defaultValue = "6") int size
+        ) {
+        return documentService.recent(
+                user.id(),
+                page,
+                size
+        );
+        }
 
     @GetMapping("/{id}")
     public DocumentResponse get(

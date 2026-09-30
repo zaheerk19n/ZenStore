@@ -47,10 +47,15 @@ export const selectDocumentCategories = (state: RootState) =>
 export const selectDocumentCategoriesLoading = (
   state: RootState,
 ) => state.documents.categoriesLoading;
-
 export const selectDocumentReplacing = (state: RootState) =>
   state.documents.replacing;
 
 export const selectDocumentReprocessing = (
   state: RootState,
 ) => state.documents.reprocessing;
+
+export const selectRecentDocuments = (state: RootState) =>
+  state.documents.recentDocuments;
+
+export const selectRecentDocumentsLoading = (state: RootState) =>
+  state.documents.recentDocumentsLoading;
