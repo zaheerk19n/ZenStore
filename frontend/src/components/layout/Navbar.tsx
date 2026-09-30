@@ -18,6 +18,15 @@ import {
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { logout } from "../../redux/features/auth/authSlice";
 import { selectUser } from "../../redux/features/auth/authSelectors";
+import {
+  selectUnreadNotifications,
+  selectUnreadNotificationCount,
+} from "../../redux/features/notifications/notificationSelectors";
+
+import {
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+} from "../../redux/features/notifications/notificationSlice";
 
 import type { DocumentSearchScope } from "../../redux/features/documents/documentTypes";
 
@@ -65,7 +74,12 @@ export default function Navbar({
     useState<DocumentSearchScope>(propSearchScope);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [notificationsCount] = useState(3);
+  const notifications = useAppSelector(selectUnreadNotifications);
+
+  const notificationsCount = useAppSelector(selectUnreadNotificationCount);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -82,8 +96,17 @@ export default function Navbar({
   // Close profile dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setIsProfileMenuOpen(false);
+      }
+
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(target)
+      ) {
+        setIsNotificationsOpen(false);
       }
     };
 
@@ -126,6 +149,30 @@ export default function Navbar({
     onSearchScopeChange?.(scope);
   };
 
+  const handleUpload = () => {
+    setIsMobileMenuOpen(false);
+    onUploadClick?.();
+  };
+
+  const handleCreateFolder = () => {
+    setIsMobileMenuOpen(false);
+    onCreateFolderClick?.();
+  };
+
+  const handleNotificationClick = (id: string) => {
+    dispatch(markNotificationAsRead(id));
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    dispatch(markAllNotificationsAsRead());
+  };
+
+  const handleProfile = () => {
+    setIsProfileMenuOpen(false);
+    setIsMobileMenuOpen(false);
+    navigate("/profile");
+  };
+
   const handleSignOut = () => {
     setIsProfileMenuOpen(false);
     setIsMobileMenuOpen(false);
@@ -135,16 +182,6 @@ export default function Navbar({
     propOnLogout?.();
 
     navigate("/login", { replace: true });
-  };
-
-  const handleUpload = () => {
-    setIsMobileMenuOpen(false);
-    onUploadClick?.();
-  };
-
-  const handleCreateFolder = () => {
-    setIsMobileMenuOpen(false);
-    onCreateFolderClick?.();
   };
 
   const initials = user.name
@@ -254,20 +291,98 @@ export default function Navbar({
             </button>
 
             {/* NOTIFICATIONS */}
-            <button
-              type="button"
-              title="Notifications"
-              className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
-            >
-              <Bell className="h-[18px] w-[18px]" />
+            <div ref={notificationRef} className="relative">
+              <button
+                type="button"
+                title="Notifications"
+                onClick={() => setIsNotificationsOpen((previous) => !previous)}
+                className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+              >
+                <Bell className="h-[18px] w-[18px]" />
 
-              {notificationsCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-teal-500 opacity-50" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-600 ring-2 ring-white" />
-                </span>
+                {notificationsCount > 0 && (
+                  <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-teal-500 opacity-50" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-600 ring-2 ring-white" />
+                  </span>
+                )}
+              </button>
+
+              {isNotificationsOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                  {/* Header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Notifications
+                      </h3>
+
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {notificationsCount} unread
+                      </p>
+                    </div>
+
+                    {notificationsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllNotificationsRead}
+                        className="text-[11px] font-semibold text-teal-700 hover:text-teal-800"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Notification list */}
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-10 text-center">
+                        <Bell className="mx-auto h-7 w-7 text-slate-300" />
+
+                        <p className="mt-2 text-sm font-medium text-slate-600">
+                          No new notifications
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-400">
+                          You're all caught up.
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.map((notification) => (
+                        <button
+                          key={notification.id}
+                          type="button"
+                          onClick={() =>
+                            handleNotificationClick(notification.id)
+                          }
+                          className="flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                        >
+                          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
+                            <Bell className="h-4 w-4 text-teal-700" />
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800">
+                              {notification.title}
+                            </p>
+
+                            <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                              {notification.message}
+                            </p>
+
+                            <p className="mt-1 text-[10px] text-slate-400">
+                              {new Date(
+                                notification.createdAt,
+                              ).toLocaleString()}
+                            </p>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
 
             {/* DIVIDER */}
             <div className="mx-1 hidden h-7 w-px bg-slate-200 sm:block" />
@@ -346,23 +461,23 @@ export default function Navbar({
                   </div>
 
                   <div className="p-1.5">
-                    <a
-                      href="#profile"
-                      onClick={() => setIsProfileMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-800"
+                    <button
+                      type="button"
+                      onClick={handleProfile}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-800"
                     >
                       <User className="h-4 w-4 text-slate-400" />
                       <span>Your Profile</span>
-                    </a>
+                    </button>
 
-                    <a
-                      href="#settings"
-                      onClick={() => setIsProfileMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50 hover:text-teal-800"
+                    <button
+                      type="button"
+                      disabled
+                      className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-400"
                     >
-                      <Settings className="h-4 w-4 text-slate-400" />
+                      <Settings className="h-4 w-4 text-slate-300" />
                       <span>Settings & Storage</span>
-                    </a>
+                    </button>
                   </div>
 
                   <div className="border-t border-slate-100 p-1.5">
@@ -462,9 +577,14 @@ export default function Navbar({
 
             <button
               type="button"
+              onClick={() => {
+                setIsNotificationsOpen(true);
+                setIsMobileMenuOpen(false);
+              }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               <Bell className="h-4 w-4 text-slate-500" />
+
               <span>Notifications</span>
 
               {notificationsCount > 0 && (
@@ -474,23 +594,23 @@ export default function Navbar({
               )}
             </button>
 
-            <a
-              href="#profile"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            <button
+              type="button"
+              onClick={handleProfile}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               <User className="h-4 w-4 text-slate-500" />
               <span>Your Profile</span>
-            </a>
+            </button>
 
-            <a
-              href="#settings"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            <button
+              type="button"
+              disabled
+              className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-400"
             >
-              <Settings className="h-4 w-4 text-slate-500" />
+              <Settings className="h-4 w-4 text-slate-300" />
               <span>Settings & Storage</span>
-            </a>
+            </button>
 
             <button
               type="button"

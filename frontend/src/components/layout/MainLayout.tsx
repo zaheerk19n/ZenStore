@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 
@@ -20,33 +20,28 @@ import { selectActiveFolderId } from "../../redux/features/folders/folderSelecto
 
 export default function MainLayout() {
   const dispatch = useAppDispatch();
+  const location = useLocation();
 
-  const [activeSection, setActiveSection] =
-    useState<string>("all-files");
+  const isDashboard =
+    location.pathname === "/" || location.pathname === "/dashboard";
 
-  const [selectedTag, setSelectedTag] =
-    useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<string>("all-files");
 
-  const [searchQuery, setSearchQuery] =
-    useState<string>("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
-  const [searchScope, setSearchScope] =
-    useState<DocumentSearchScope>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const [viewMode, setViewMode] =
-    useState<"grid" | "list">("grid");
+  const [searchScope, setSearchScope] = useState<DocumentSearchScope>("ALL");
 
-  const [isUploadModalOpen, setIsUploadModalOpen] =
-    useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  const [isFolderModalOpen, setIsFolderModalOpen] =
-    useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
+  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
 
   const toasts = useAppSelector(selectToasts);
 
-  const activeFolderId = useAppSelector(
-    selectActiveFolderId,
-  );
+  const activeFolderId = useAppSelector(selectActiveFolderId);
 
   // ---------------------------------------------------------
   // TOAST
@@ -97,12 +92,8 @@ export default function MainLayout() {
         searchScope={searchScope}
         onSearch={setSearchQuery}
         onSearchScopeChange={setSearchScope}
-        onUploadClick={() =>
-          setIsUploadModalOpen(true)
-        }
-        onCreateFolderClick={() =>
-          setIsFolderModalOpen(true)
-        }
+        onUploadClick={() => setIsUploadModalOpen(true)}
+        onCreateFolderClick={() => setIsFolderModalOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -113,99 +104,92 @@ export default function MainLayout() {
           activeSection={activeSection}
           onSelectSection={handleSelectSection}
           onSelectTag={handleSelectTag}
-          onCreateFolderClick={() =>
-            setIsFolderModalOpen(true)
-          }
-          onUpgradeClick={() =>
-            alert("Storage upgrade requested.")
-          }
+          onCreateFolderClick={() => setIsFolderModalOpen(true)}
+          onUpgradeClick={() => alert("Storage upgrade requested.")}
         />
 
         {/* CONTENT */}
         <main className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          {/* HEADER ACTION BAR */}
-          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
-            {/* TITLE */}
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif text-2xl font-bold capitalize text-slate-900">
-                  {selectedTag
-                    ? `Tag: ${selectedTag}`
-                    : activeSection.replace(
-                        "-",
-                        " ",
-                      )}
-                </h1>
+          {/* DASHBOARD HEADER ACTION BAR */}
+          {isDashboard && (
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
+              {/* TITLE */}
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="font-serif text-2xl font-bold capitalize text-slate-900">
+                    {selectedTag
+                      ? `Tag: ${selectedTag}`
+                      : activeSection.replace("-", " ")}
+                  </h1>
 
-                {selectedTag && (
+                  {selectedTag && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTag(null);
+                        setSearchQuery("");
+                        setSearchScope("ALL");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 transition-colors hover:bg-slate-200"
+                    >
+                      <span>Clear Filter</span>
+
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  {searchQuery
+                    ? `Filtering results for "${searchQuery}"`
+                    : activeSection === "shared"
+                      ? "Documents that other users have shared with you"
+                      : "Manage, organize, and inspect your documents securely"}
+                </p>
+              </div>
+
+              {/* VIEW SWITCHER */}
+              <div className="flex items-center gap-3">
+                <div className="flex items-center rounded-xl border border-slate-200/60 bg-slate-100 p-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedTag(null);
-                      setSearchQuery("");
-                      setSearchScope("ALL");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 transition-colors hover:bg-slate-200"
+                    onClick={() => setViewMode("grid")}
+                    className={`rounded-lg p-1.5 transition-colors ${
+                      viewMode === "grid"
+                        ? "bg-white font-semibold text-teal-800 shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                    title="Grid View"
                   >
-                    <span>Clear Filter</span>
-
-                    <X className="h-3 w-3" />
+                    <Grid className="h-4 w-4" />
                   </button>
-                )}
-              </div>
 
-              <p className="mt-1 text-xs text-slate-500">
-                {searchQuery
-                  ? `Filtering results for "${searchQuery}"`
-                  : activeSection === "shared"
-                    ? "Documents that other users have shared with you"
-                    : "Manage, organize, and inspect your documents securely"}
-              </p>
-            </div>
-
-            {/* VIEW SWITCHER */}
-            <div className="flex items-center gap-3">
-              <div className="flex items-center rounded-xl border border-slate-200/60 bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("grid")}
-                  className={`rounded-lg p-1.5 transition-colors ${
-                    viewMode === "grid"
-                      ? "bg-white font-semibold text-teal-800 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                  title="Grid View"
-                >
-                  <Grid className="h-4 w-4" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("list")}
+                    className={`rounded-lg p-1.5 transition-colors ${
+                      viewMode === "list"
+                        ? "bg-white font-semibold text-teal-800 shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                    title="List View"
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                </div>
 
                 <button
                   type="button"
-                  onClick={() => setViewMode("list")}
-                  className={`rounded-lg p-1.5 transition-colors ${
-                    viewMode === "list"
-                      ? "bg-white font-semibold text-teal-800 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                  title="List View"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-teal-800"
                 >
-                  <List className="h-4 w-4" />
+                  <Plus className="h-4 w-4" />
+
+                  <span>Add New</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setIsUploadModalOpen(true)
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-teal-800"
-              >
-                <Plus className="h-4 w-4" />
-
-                <span>Add New</span>
-              </button>
             </div>
-          </div>
+          )}
 
           {/* PAGE CONTENT */}
           <div className="min-h-[60vh]">
@@ -224,25 +208,18 @@ export default function MainLayout() {
       {/* CREATE FOLDER MODAL */}
       <CreateFolderModal
         isOpen={isFolderModalOpen}
-        onClose={() =>
-          setIsFolderModalOpen(false)
-        }
+        onClose={() => setIsFolderModalOpen(false)}
       />
 
       {/* UPLOAD DOCUMENT MODAL */}
       <UploadDocumentModal
         isOpen={isUploadModalOpen}
         activeFolderId={activeFolderId}
-        onClose={() =>
-          setIsUploadModalOpen(false)
-        }
+        onClose={() => setIsUploadModalOpen(false)}
       />
 
       {/* GLOBAL TOASTS */}
-      <ToastContainer
-        toasts={toasts}
-        onClose={handleCloseToast}
-      />
+      <ToastContainer toasts={toasts} onClose={handleCloseToast} />
     </div>
   );
 }

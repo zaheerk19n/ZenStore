@@ -1,4 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
+import notificationReducer from "./features/notifications/notificationSlice";
 
 import authReducer from "./features/auth/authSlice";
 import folderReducer from "./features/folders/folderSlice";
@@ -13,8 +14,9 @@ export const store = configureStore({
     folders: folderReducer,
     documents: documentReducer,
     documentVersions: documentVersionReducer,
-     documentSharing: documentSharingReducer,
+    documentSharing: documentSharingReducer,
     toast: toastReducer,
+    notifications: notificationReducer,
   },
 });
 
