@@ -93,7 +93,6 @@ export default function MainLayout() {
         onSearch={setSearchQuery}
         onSearchScopeChange={setSearchScope}
         onUploadClick={() => setIsUploadModalOpen(true)}
-        onCreateFolderClick={() => setIsFolderModalOpen(true)}
         onLogout={handleLogout}
       />
 

@@ -1,4 +1,14 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+
+import {
+  getNotificationsApi,
+  markNotificationAsReadApi,
+  markAllNotificationsAsReadApi,
+} from "./notificationApi";
 
 import type {
   Notification,
@@ -9,9 +19,31 @@ const initialState: NotificationState = {
   notifications: [],
 };
 
+export const fetchNotifications = createAsyncThunk(
+  "notifications/fetchNotifications",
+  async () => {
+    return await getNotificationsApi();
+  },
+);
+
+export const markNotificationAsReadAsync = createAsyncThunk(
+  "notifications/markNotificationAsRead",
+  async (notificationId: string) => {
+    return await markNotificationAsReadApi(notificationId);
+  },
+);
+
+export const markAllNotificationsAsReadAsync = createAsyncThunk(
+  "notifications/markAllNotificationsAsRead",
+  async () => {
+    await markAllNotificationsAsReadApi();
+  },
+);
+
 const notificationSlice = createSlice({
   name: "notifications",
   initialState,
+
   reducers: {
     addNotification: (
       state,
@@ -55,6 +87,43 @@ const notificationSlice = createSlice({
     clearNotifications: (state) => {
       state.notifications = [];
     },
+  },
+
+  extraReducers: (builder) => {
+    builder
+
+      .addCase(
+        fetchNotifications.fulfilled,
+        (state, action) => {
+          state.notifications = action.payload;
+        },
+      )
+
+      .addCase(
+        markNotificationAsReadAsync.fulfilled,
+        (state, action) => {
+          const index = state.notifications.findIndex(
+            (notification) =>
+              notification.id === action.payload.id,
+          );
+
+          if (index !== -1) {
+            state.notifications[index] =
+              action.payload;
+          }
+        },
+      )
+
+      .addCase(
+        markAllNotificationsAsReadAsync.fulfilled,
+        (state) => {
+          state.notifications.forEach(
+            (notification) => {
+              notification.isRead = true;
+            },
+          );
+        },
+      );
   },
 });
 

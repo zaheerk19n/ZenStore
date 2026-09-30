@@ -23,8 +23,9 @@ import {
 } from "../../redux/features/notifications/notificationSelectors";
 
 import {
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
+  fetchNotifications,
+  markNotificationAsReadAsync,
+  markAllNotificationsAsReadAsync,
 } from "../../redux/features/notifications/notificationSlice";
 
 import type { DocumentSearchScope } from "../../redux/features/documents/documentTypes";
@@ -71,6 +72,20 @@ export default function Navbar({
 
   const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    dispatch(fetchNotifications());
+  }, [dispatch]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      dispatch(fetchNotifications());
+    }, 30000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [dispatch]);
 
   // Keep local search synchronized with parent
   useEffect(() => {
@@ -143,11 +158,11 @@ export default function Navbar({
   };
 
   const handleNotificationClick = (id: string) => {
-    dispatch(markNotificationAsRead(id));
+    dispatch(markNotificationAsReadAsync(id));
   };
 
   const handleMarkAllNotificationsRead = () => {
-    dispatch(markAllNotificationsAsRead());
+    dispatch(markAllNotificationsAsReadAsync());
   };
 
   const handleProfile = () => {
@@ -239,7 +254,6 @@ export default function Navbar({
 
           {/* RIGHT ACTIONS */}
           <div className="ml-auto flex shrink-0 items-center gap-2">
-
             {/* UPLOAD */}
             <button
               type="button"
@@ -314,7 +328,7 @@ export default function Navbar({
                         <Bell className="mx-auto h-7 w-7 text-slate-300" />
 
                         <p className="mt-2 text-sm font-medium text-slate-600">
-                          No new notifications
+                          No notifications
                         </p>
 
                         <p className="mt-1 text-xs text-slate-400">
@@ -335,6 +349,10 @@ export default function Navbar({
                               : "bg-teal-50/40 hover:bg-teal-50"
                           }`}
                         >
+                          {!notification.isRead && (
+                            <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-teal-600" />
+                          )}
+
                           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
                             <Bell className="h-4 w-4 text-teal-700" />
                           </div>

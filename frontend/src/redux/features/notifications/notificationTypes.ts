@@ -1,5 +1,6 @@
 export type NotificationType =
   | "AI_ANALYSIS_COMPLETED"
+  | "AI_ANALYSIS_FAILED"
   | "DOCUMENT_SHARED"
   | "SYSTEM";
 
