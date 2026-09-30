@@ -14,6 +14,9 @@ import {
   Grid,
   List,
   Plus,
+  FolderOpen,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 import { showToast } from "../redux/features/toast/toastSlice";
@@ -37,6 +40,7 @@ import {
 } from "../redux/features/documentSharing/documentSharingSelectors";
 
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
+import { selectUser } from "../redux/features/auth/authSelectors";
 
 import RenameDocumentModal from "../components/documents/RenameDocumentModal";
 import MoveDocumentModal from "../components/documents/MoveDocumentModal";
@@ -75,6 +79,7 @@ import {
 import FolderCard from "../components/folders/FolderCard";
 import FolderBreadcrumb from "../components/folders/FolderBreadcrumb";
 
+import CreateFolderModal from "../components/folders/CreateFolderModal";
 import RenameFolderModal from "../components/folders/RenameFolderModal";
 import MoveFolderModal from "../components/folders/MoveFolderModal";
 import DeleteFolderModal from "../components/folders/DeleteFolderModal";
@@ -169,7 +174,7 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
 
   return (
     <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, index) => (
+      {Array.from({ length: 4 }).map((_, index) => (
         <div
           key={index}
           className="rounded-xl border border-slate-200 bg-white p-3"
@@ -196,6 +201,7 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
 
 const Dashboard = () => {
   const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
 
   const {
     activeSection,
@@ -207,10 +213,12 @@ const Dashboard = () => {
   } = useOutletContext<DashboardOutletContext>();
 
   // -------------------------------------------------------------------------
-  // VIEW MODE
+  // VIEW MODE & EXPAND STATE
   // -------------------------------------------------------------------------
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [isFilesExpanded, setIsFilesExpanded] = useState(false);
+
   // -------------------------------------------------------------------------
   // STORAGE
   // -------------------------------------------------------------------------
@@ -218,6 +226,7 @@ const Dashboard = () => {
   const [storageStats, setStorageStats] = useState<UserStorageStats | null>(
     null,
   );
+
   // -------------------------------------------------------------------------
   // DOCUMENT MODAL STATE
   // -------------------------------------------------------------------------
@@ -256,11 +265,20 @@ const Dashboard = () => {
     name: string;
   } | null>(null);
 
+  const [parentFolderForCreate, setParentFolderForCreate] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false);
+
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
 
   const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  const [openFolderMenuId, setOpenFolderMenuId] = useState<string | null>(null);
 
   // -------------------------------------------------------------------------
   // REDUX DATA
@@ -301,7 +319,57 @@ const Dashboard = () => {
   const safeSharedDocuments = sharedDocuments ?? [];
 
   // -------------------------------------------------------------------------
-  // LOAD ACTIVE FOLDER CHILDREN
+  // ACTIVE FOLDER CALCULATION
+  // -------------------------------------------------------------------------
+
+  const activeFolder =
+    safeBreadcrumb.length > 0
+      ? safeBreadcrumb[safeBreadcrumb.length - 1]
+      : safeFolders.find((folder) => folder.id === activeFolderId);
+
+  const isFolderActive =
+    activeFolderId !== null && activeFolderId !== undefined;
+
+  // Resolved list of folders to show (Subfolders if active folder, Root folders if on Root)
+  const displayFolders = isFolderActive ? safeFolderChildren : safeFolders;
+
+  // -------------------------------------------------------------------------
+  // LOCATION HELPER
+  // -------------------------------------------------------------------------
+
+  const getDocumentLocation = (document: Document): string => {
+    const isShared =
+      activeSection === "shared" ||
+      safeSharedDocuments.some((item) => item.document.id === document.id);
+
+    if (isShared) {
+      return "Shared with Me";
+    }
+
+    if (!document.folderId) {
+      return "Root";
+    }
+
+    const matchedBreadcrumb = safeBreadcrumb.find(
+      (item) => item.id === document.folderId,
+    );
+    if (matchedBreadcrumb) return matchedBreadcrumb.name;
+
+    const matchedFolder = safeFolders.find(
+      (folder) => folder.id === document.folderId,
+    );
+    if (matchedFolder) return matchedFolder.name;
+
+    const matchedChild = safeFolderChildren.find(
+      (child) => child.id === document.folderId,
+    );
+    if (matchedChild) return matchedChild.name;
+
+    return "Subfolder";
+  };
+
+  // -------------------------------------------------------------------------
+  // LOAD ACTIVE FOLDER CHILDREN OR ROOT FOLDERS
   // -------------------------------------------------------------------------
 
   useEffect(() => {
@@ -311,12 +379,11 @@ const Dashboard = () => {
 
     if (activeFolderId) {
       dispatch(fetchFolderChildren(activeFolderId));
+      dispatch(fetchFolderPath(activeFolderId));
+    } else {
+      dispatch(fetchRootFolders());
     }
   }, [activeSection, activeFolderId, dispatch]);
-
-  // -------------------------------------------------------------------------
-  // LOAD DOCUMENTS
-  // -------------------------------------------------------------------------
 
   // -------------------------------------------------------------------------
   // LOAD DOCUMENTS
@@ -334,7 +401,6 @@ const Dashboard = () => {
       return;
     }
 
-    // Recent Activity has its own document source.
     if (activeSection === "recent") {
       dispatch(
         fetchRecentDocuments({
@@ -367,10 +433,11 @@ const Dashboard = () => {
       return;
     }
 
-    dispatch(fetchDocuments(activeFolderId));
+    dispatch(fetchDocuments(isFolderActive ? activeFolderId : null));
   }, [
     activeSection,
     activeFolderId,
+    isFolderActive,
     searchQuery,
     selectedTag,
     searchScope,
@@ -418,18 +485,6 @@ const Dashboard = () => {
     storageUsedMB < 1024
       ? `${storageUsedMB.toFixed(1)} MB`
       : `${(storageUsedMB / 1024).toFixed(2)} GB`;
-
-  // -------------------------------------------------------------------------
-  // ACTIVE FOLDER
-  // -------------------------------------------------------------------------
-
-  const activeFolder =
-    safeBreadcrumb.length > 0
-      ? safeBreadcrumb[safeBreadcrumb.length - 1]
-      : safeFolders.find((folder) => folder.id === activeFolderId);
-
-  const isFolderActive =
-    activeFolderId !== null && activeFolderId !== undefined;
 
   // -------------------------------------------------------------------------
   // FOLDER NAVIGATION
@@ -481,7 +536,7 @@ const Dashboard = () => {
         }),
       );
     } else {
-      await dispatch(fetchDocuments(activeFolderId));
+      await dispatch(fetchDocuments(isFolderActive ? activeFolderId : null));
     }
 
     if (activeSection === "all-files") {
@@ -497,6 +552,14 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
   // FOLDER ACTIONS
   // -------------------------------------------------------------------------
+
+  const handleCreateSubfolder = (folderId: string, folderName: string) => {
+    setParentFolderForCreate({
+      id: folderId,
+      name: folderName,
+    });
+    setIsCreateFolderModalOpen(true);
+  };
 
   const handleRenameFolder = (folderId: string, folderName: string) => {
     setSelectedFolder({
@@ -526,10 +589,12 @@ const Dashboard = () => {
   };
 
   const handleCloseFolderModal = () => {
+    setIsCreateFolderModalOpen(false);
     setIsRenameModalOpen(false);
     setIsMoveModalOpen(false);
     setIsDeleteModalOpen(false);
     setSelectedFolder(null);
+    setParentFolderForCreate(null);
   };
 
   // -------------------------------------------------------------------------
@@ -628,7 +693,7 @@ const Dashboard = () => {
   };
 
   // -------------------------------------------------------------------------
-  // DOCUMENT FILTERING
+  // DOCUMENT FILTERING & PAGINATION (1 ROW = 4 ITEMS IN GRID)
   // -------------------------------------------------------------------------
 
   const filteredDocuments =
@@ -638,12 +703,19 @@ const Dashboard = () => {
         ? recentDocuments
         : safeDocuments;
 
+  const ROW_LIMIT = 4;
+
+  const displayedDocuments = isFilesExpanded
+    ? filteredDocuments
+    : filteredDocuments.slice(0, ROW_LIMIT);
+
   // -------------------------------------------------------------------------
   // DOCUMENT LIST ITEM
   // -------------------------------------------------------------------------
 
   const renderDocumentListItem = (document: Document) => {
     const Icon = getDocumentIcon(document.mimeType);
+    const location = getDocumentLocation(document);
 
     return (
       <div
@@ -669,6 +741,13 @@ const Dashboard = () => {
             <span>•</span>
 
             <span>{formatModifiedDate(document.updatedAt)}</span>
+
+            <span>•</span>
+
+            <span className="inline-flex items-center gap-1 rounded bg-teal-50 px-1.5 py-0.5 font-medium text-teal-700">
+              <FolderOpen className="h-3 w-3" />
+              {location}
+            </span>
           </div>
         </div>
 
@@ -700,41 +779,49 @@ const Dashboard = () => {
 
   const renderDocumentGridItem = (document: Document) => {
     const Icon = getDocumentIcon(document.mimeType);
+    const location = getDocumentLocation(document);
 
     return (
       <div
         key={document.id}
-        className="group rounded-xl border border-slate-200 bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
+        className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
       >
-        <div className="flex items-start justify-between">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            <Icon className="h-4.5 w-4.5" />
+        <div>
+          <div className="flex items-start justify-between">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Icon className="h-4.5 w-4.5" />
+            </div>
+
+            <DocumentActionMenu
+              document={document}
+              onView={handleViewDocument}
+              onDownload={handleDownloadDocument}
+              onAIMetadata={handleAIMetadata}
+              onRename={handleRenameDocument}
+              onMove={handleMoveDocument}
+              onReplace={handleReplaceDocument}
+              onVersionHistory={handleVersionHistory}
+              onShare={handleShareDocument}
+              onManageAccess={handleManageAccess}
+            />
           </div>
 
-          <DocumentActionMenu
-            document={document}
-            onView={handleViewDocument}
-            onDownload={handleDownloadDocument}
-            onAIMetadata={handleAIMetadata}
-            onRename={handleRenameDocument}
-            onMove={handleMoveDocument}
-            onReplace={handleReplaceDocument}
-            onVersionHistory={handleVersionHistory}
-            onShare={handleShareDocument}
-            onManageAccess={handleManageAccess}
-          />
+          <h4 className="mt-3 truncate text-sm font-semibold text-slate-800">
+            {document.name}
+          </h4>
+
+          <p className="mt-1 text-[10px] text-slate-400">
+            {getFileType(document.mimeType)} •{" "}
+            {formatFileSize(document.sizeBytes)}
+          </p>
+
+          <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">
+            <FolderOpen className="h-3 w-3 shrink-0" />
+            <span className="truncate">{location}</span>
+          </div>
         </div>
 
-        <h4 className="mt-3 truncate text-sm font-semibold text-slate-800">
-          {document.name}
-        </h4>
-
-        <p className="mt-1 text-[10px] text-slate-400">
-          {getFileType(document.mimeType)} •{" "}
-          {formatFileSize(document.sizeBytes)}
-        </p>
-
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
           {document.category ? (
             <span className="truncate rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-500">
               {document.category}
@@ -768,15 +855,7 @@ const Dashboard = () => {
       selectedTag !== null ||
       searchScope !== "ALL");
 
-  const hasFolders =
-    activeSection !== "shared" &&
-    activeSection !== "recent" &&
-    !isSearching &&
-    safeFolderChildren.length > 0;
-
   const hasDocuments = filteredDocuments.length > 0;
-
-  const hasContent = hasFolders || hasDocuments;
 
   const hasSearchOrFilter = isSearching;
 
@@ -785,7 +864,7 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
 
   return (
-    <div className="space-y-4">
+    <div className="h-full max-h-[calc(100vh-4rem)] space-y-4 overflow-y-auto pr-1.5 pb-8 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
       {/* ================================================================ */}
       {/* ZEN STORE HEADER + STATISTICS                                    */}
       {/* ================================================================ */}
@@ -812,7 +891,7 @@ const Dashboard = () => {
               </div>
 
               <h2 className="mt-0.5 truncate font-serif text-xl font-bold text-slate-900">
-                Welcome back, Zaheer
+                Welcome back, {user?.name || "User"}
               </h2>
             </div>
           </div>
@@ -855,9 +934,7 @@ const Dashboard = () => {
               </p>
 
               <p className="text-lg font-bold text-slate-900">
-                {isFolderActive
-                  ? safeFolderChildren.length
-                  : safeFolders.length}
+                {displayFolders.length}
               </p>
             </div>
           </div>
@@ -916,7 +993,61 @@ const Dashboard = () => {
       </section>
 
       {/* ================================================================ */}
-      {/* ALL FILES                                                        */}
+      {/* FOLDERS SECTION                                                  */}
+      {/* ================================================================ */}
+
+      {activeSection !== "shared" &&
+        activeSection !== "recent" &&
+        !isSearching &&
+        displayFolders.length > 0 && (
+          <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif text-base font-bold text-slate-900">
+                    Folders
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {isFolderActive && activeFolder
+                      ? `Subfolders inside ${activeFolder.name}`
+                      : "Directory hierarchy"}
+                  </p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  {displayFolders.length}{" "}
+                  {displayFolders.length === 1 ? "folder" : "folders"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {displayFolders.map((folder) => (
+                <FolderCard
+                  key={folder.id}
+                  id={folder.id}
+                  name={folder.name}
+                  onClick={handleFolderClick}
+                  onCreateFolder={handleCreateSubfolder}
+                  onRename={handleRenameFolder}
+                  onMove={handleMoveFolder}
+                  onDelete={handleDeleteFolder}
+                  menuOpen={openFolderMenuId === folder.id}
+                  onMenuToggle={(folderId) => {
+                    setOpenFolderMenuId((currentId) =>
+                      currentId === folderId ? null : folderId,
+                    );
+                  }}
+                  onMenuClose={() => {
+                    setOpenFolderMenuId(null);
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+      {/* ================================================================ */}
+      {/* ALL FILES / DOCUMENTS SECTION WITH INTERNAL SCROLLBAR            */}
       {/* ================================================================ */}
 
       <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
@@ -971,7 +1102,27 @@ const Dashboard = () => {
 
             {/* ACTIONS */}
             <div className="flex shrink-0 items-center gap-2">
-              {/* Grid/List */}
+              {/* VIEW ALL TOGGLE BUTTON */}
+              {filteredDocuments.length > ROW_LIMIT && (
+                <button
+                  type="button"
+                  onClick={() => setIsFilesExpanded((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100"
+                >
+                  <span>
+                    {isFilesExpanded
+                      ? "Collapse"
+                      : `View All (${filteredDocuments.length})`}
+                  </span>
+                  {isFilesExpanded ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+
+              {/* Grid/List Toggle */}
               <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
                 <button
                   type="button"
@@ -1000,7 +1151,7 @@ const Dashboard = () => {
                 </button>
               </div>
 
-              {/* Add New */}
+              {/* Add New File */}
               <button
                 type="button"
                 onClick={onUploadClick}
@@ -1008,106 +1159,57 @@ const Dashboard = () => {
               >
                 <Plus className="h-4 w-4" />
 
-                <span>Add New</span>
+                <span>Add New File</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* ============================================================ */}
-        {/* CONTENT                                                       */}
+        {/* DOCUMENTS LIST / GRID CONTAINED SCROLLBAR AREA               */}
         {/* ============================================================ */}
 
-        {contentLoading ? (
-          renderLoadingSkeletons(viewMode)
-        ) : !hasContent ? (
-          <div className="p-10 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
-              {hasSearchOrFilter ? (
+        <div className="max-h-105 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
+          {contentLoading ? (
+            renderLoadingSkeletons(viewMode)
+          ) : !hasDocuments ? (
+            <div className="p-10 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
                 <FileText className="h-6 w-6" />
-              ) : isFolderActive ? (
-                <Folder className="h-6 w-6" />
-              ) : (
-                <FileText className="h-6 w-6" />
-              )}
+              </div>
+
+              <h4 className="mt-3 text-sm font-semibold text-slate-800">
+                {hasSearchOrFilter
+                  ? "No matching documents"
+                  : activeSection === "shared"
+                    ? "No shared documents"
+                    : activeSection === "recent"
+                      ? "No recent documents"
+                      : "No documents here"}
+              </h4>
+
+              <p className="mt-1 text-xs text-slate-500">
+                {hasSearchOrFilter
+                  ? "No documents match your current search or category filter."
+                  : activeSection === "shared"
+                    ? "Documents shared with you will appear here."
+                    : activeSection === "recent"
+                      ? "Your recently updated documents will appear here."
+                      : "Upload a document to get started."}
+              </p>
             </div>
-
-            <h4 className="mt-3 text-sm font-semibold text-slate-800">
-              {hasSearchOrFilter
-                ? "No matching documents"
-                : activeSection === "shared"
-                  ? "No shared documents"
-                  : activeSection === "recent"
-                    ? "No recent documents"
-                    : isFolderActive
-                      ? "Empty folder"
-                      : "No documents or folders yet"}
-            </h4>
-
-            <p className="mt-1 text-xs text-slate-500">
-              {hasSearchOrFilter
-                ? "No documents match your current search or category filter."
-                : activeSection === "shared"
-                  ? "Documents shared with you will appear here."
-                  : activeSection === "recent"
-                    ? "Your recently updated documents will appear here."
-                    : isFolderActive
-                      ? "This folder does not contain any folders or documents yet."
-                      : "Upload a document or create a folder to get started."}
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* ======================================================== */}
-            {/* FOLDERS                                                   */}
-            {/* ======================================================== */}
-
-            {activeSection !== "shared" &&
-              activeSection !== "recent" &&
-              !isSearching &&
-              safeFolderChildren.length > 0 && (
-                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {safeFolderChildren.map((folder) => (
-                    <FolderCard
-                      key={folder.id}
-                      id={folder.id}
-                      name={folder.name}
-                      onClick={handleFolderClick}
-                      onRename={handleRenameFolder}
-                      onMove={handleMoveFolder}
-                      onDelete={handleDeleteFolder}
-                    />
-                  ))}
-                </div>
-              )}
-
-            {/* ======================================================== */}
-            {/* DOCUMENTS                                                 */}
-            {/* ======================================================== */}
-
-            {filteredDocuments.length > 0 && (
-              <>
-                {activeSection !== "shared" &&
-                  activeSection !== "recent" &&
-                  !isSearching &&
-                  safeFolderChildren.length > 0 && (
-                    <div className="border-t border-slate-100" />
-                  )}
-
-                {viewMode === "list" ? (
-                  <div className="divide-y divide-slate-100">
-                    {filteredDocuments.map(renderDocumentListItem)}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {filteredDocuments.map(renderDocumentGridItem)}
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
+          ) : viewMode === "list" ? (
+            <div className="divide-y divide-slate-100">
+              {displayedDocuments.map(renderDocumentListItem)}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {displayedDocuments.map(renderDocumentGridItem)}
+            </div>
+          )}
+        </div>
       </section>
+
       {/* ================================================================ */}
       {/* RECENT DOCUMENTS                                                 */}
       {/* ================================================================ */}
@@ -1178,7 +1280,7 @@ const Dashboard = () => {
       </section>
 
       {/* ================================================================ */}
-      {/* DOCUMENT PREVIEW MODAL                                           */}
+      {/* MODALS & INSPECTORS                                             */}
       {/* ================================================================ */}
 
       {previewDocument && (
@@ -1188,10 +1290,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* AI METADATA INSPECTOR                                            */}
-      {/* ================================================================ */}
-
       {aiMetadataDocument && (
         <AIMetadataInspector
           document={aiMetadataDocument}
@@ -1199,10 +1297,6 @@ const Dashboard = () => {
           onSuccess={refreshFolderContents}
         />
       )}
-
-      {/* ================================================================ */}
-      {/* MOVE DOCUMENT MODAL                                              */}
-      {/* ================================================================ */}
 
       {selectedDocument && (
         <MoveDocumentModal
@@ -1215,10 +1309,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* RENAME DOCUMENT MODAL                                            */}
-      {/* ================================================================ */}
-
       {selectedDocument && isRenameDocumentModalOpen && (
         <RenameDocumentModal
           isOpen={isRenameDocumentModalOpen}
@@ -1229,10 +1319,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* REPLACE DOCUMENT MODAL                                           */}
-      {/* ================================================================ */}
-
       {selectedDocument && isReplaceModalOpen && (
         <ReplaceDocumentModal
           documentId={selectedDocument.id}
@@ -1241,10 +1327,6 @@ const Dashboard = () => {
           onSuccess={refreshFolderContents}
         />
       )}
-
-      {/* ================================================================ */}
-      {/* VERSION HISTORY MODAL                                            */}
-      {/* ================================================================ */}
 
       {selectedDocument && isVersionHistoryModalOpen && (
         <DocumentVersionHistoryModal
@@ -1255,10 +1337,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* SHARE DOCUMENT MODAL                                             */}
-      {/* ================================================================ */}
-
       {shareDocument && (
         <ShareDocumentModal
           document={shareDocument}
@@ -1267,10 +1345,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* MANAGE COLLABORATORS MODAL                                       */}
-      {/* ================================================================ */}
-
       {manageCollaboratorsDocument && (
         <ManageCollaboratorsModal
           document={manageCollaboratorsDocument}
@@ -1278,9 +1352,14 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* RENAME FOLDER MODAL                                              */}
-      {/* ================================================================ */}
+      {isCreateFolderModalOpen && (
+        <CreateFolderModal
+          isOpen={isCreateFolderModalOpen}
+          parentFolderId={parentFolderForCreate?.id}
+          onClose={handleCloseFolderModal}
+          onSuccess={refreshFolderContents}
+        />
+      )}
 
       {selectedFolder && (
         <RenameFolderModal
@@ -1292,10 +1371,6 @@ const Dashboard = () => {
         />
       )}
 
-      {/* ================================================================ */}
-      {/* MOVE FOLDER MODAL                                                */}
-      {/* ================================================================ */}
-
       {selectedFolder && (
         <MoveFolderModal
           isOpen={isMoveModalOpen}
@@ -1305,10 +1380,6 @@ const Dashboard = () => {
           onSuccess={refreshFolderContents}
         />
       )}
-
-      {/* ================================================================ */}
-      {/* DELETE FOLDER MODAL                                              */}
-      {/* ================================================================ */}
 
       {selectedFolder && (
         <DeleteFolderModal

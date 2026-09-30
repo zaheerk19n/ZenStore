@@ -42,7 +42,7 @@ export const getDocumentsApi = async (
       params:
         folderId !== undefined && folderId !== null
           ? { folderId }
-          : { root: true },
+          : {},
     },
   );
 

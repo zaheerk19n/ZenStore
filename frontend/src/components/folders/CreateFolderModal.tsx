@@ -18,12 +18,14 @@ import { showToast } from "../../redux/features/toast/toastSlice";
 
 interface CreateFolderModalProps {
   isOpen: boolean;
+  parentFolderId?: string;
   onClose: () => void;
   onSuccess?: () => void;
 }
 
 export default function CreateFolderModal({
   isOpen,
+  parentFolderId,
   onClose,
   onSuccess,
 }: CreateFolderModalProps) {
@@ -34,6 +36,12 @@ export default function CreateFolderModal({
   const error = useAppSelector(selectFolderError);
 
   const [folderName, setFolderName] = useState("");
+
+  /*
+   * Use the explicitly selected parent folder when provided.
+   * Otherwise fall back to the currently active folder.
+   */
+  const targetParentId = parentFolderId ?? activeFolderId;
 
   useEffect(() => {
     if (isOpen) {
@@ -57,7 +65,7 @@ export default function CreateFolderModal({
   };
 
   const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
+    event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
 
@@ -71,15 +79,15 @@ export default function CreateFolderModal({
       await dispatch(
         createFolder({
           name: trimmedName,
-          parentId: activeFolderId,
-        })
+          parentId: targetParentId,
+        }),
       ).unwrap();
 
       dispatch(
         showToast({
           type: "success",
           message: "Folder created successfully.",
-        })
+        }),
       );
 
       setFolderName("");
@@ -90,13 +98,13 @@ export default function CreateFolderModal({
         showToast({
           type: "error",
           message: "Failed to create folder.",
-        })
+        }),
       );
     }
   };
 
   const handleKeyDown = (
-    event: React.KeyboardEvent<HTMLInputElement>
+    event: React.KeyboardEvent<HTMLInputElement>,
   ) => {
     if (event.key === "Escape") {
       handleClose();
@@ -134,8 +142,8 @@ export default function CreateFolderModal({
               </h3>
 
               <p className="text-[11px] text-slate-400">
-                {activeFolderId
-                  ? "Create inside the current folder"
+                {targetParentId
+                  ? "Create inside the selected folder"
                   : "Create in All Documents"}
               </p>
             </div>
@@ -166,9 +174,7 @@ export default function CreateFolderModal({
               id="folder-name"
               type="text"
               value={folderName}
-              onChange={(event) =>
-                setFolderName(event.target.value)
-              }
+              onChange={(event) => setFolderName(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="e.g., Financial Reports 2026"
               maxLength={100}

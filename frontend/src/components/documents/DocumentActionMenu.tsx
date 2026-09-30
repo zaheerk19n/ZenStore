@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
 import {
   Download,
   Eye,
@@ -36,7 +39,7 @@ interface DocumentActionMenuProps {
 }
 
 const DocumentActionMenu = ({
-  document,
+  document: file,
   onView,
   onDownload,
   onVersionHistory,
@@ -49,42 +52,141 @@ const DocumentActionMenu = ({
   onShare,
   onManageAccess,
 }: DocumentActionMenuProps) => {
-  const canEdit =
-    document.myAccess === "OWNER" || document.myAccess === "EDITOR";
+  const [isOpen, setIsOpen] = useState(false);
 
-  const canManage = document.myAccess === "OWNER";
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-  return (
-    <div className="relative">
-      <details className="group">
-        <summary
-          className="
-            flex
-            h-8
-            w-8
-            cursor-pointer
-            list-none
-            items-center
-            justify-center
-            rounded-lg
-            text-slate-400
-            transition-colors
-            hover:bg-slate-100
-            hover:text-slate-700
-            [&::-webkit-details-marker]:hidden
-          "
-          title="More options"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </summary>
+  const [menuPosition, setMenuPosition] = useState({
+    top: 0,
+    left: 0,
+  });
 
+  const canEdit = file.myAccess === "OWNER" || file.myAccess === "EDITOR";
+
+  const canManage = file.myAccess === "OWNER";
+
+  // -------------------------------------------------------------------------
+  // CALCULATE MENU POSITION
+  // -------------------------------------------------------------------------
+
+  const updateMenuPosition = () => {
+    if (!buttonRef.current) {
+      return;
+    }
+
+    const rect = buttonRef.current.getBoundingClientRect();
+
+    const menuWidth = 208;
+    const spacing = 8;
+
+    let left = rect.right - menuWidth;
+
+    // Keep menu inside the left side of the viewport
+    if (left < spacing) {
+      left = spacing;
+    }
+
+    // Keep menu inside the right side of the viewport
+    if (left + menuWidth > window.innerWidth - spacing) {
+      left = window.innerWidth - menuWidth - spacing;
+    }
+
+    // ALWAYS BELOW THE BUTTON
+    const top = rect.bottom + spacing;
+
+    setMenuPosition({
+      top,
+      left,
+    });
+  };
+
+  // -------------------------------------------------------------------------
+  // OPEN MENU
+  // -------------------------------------------------------------------------
+
+  const handleToggle = () => {
+    if (!isOpen) {
+      updateMenuPosition();
+    }
+
+    setIsOpen((previous) => !previous);
+  };
+
+  // -------------------------------------------------------------------------
+  // CLOSE MENU
+  // -------------------------------------------------------------------------
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+
+      if (buttonRef.current && !buttonRef.current.contains(target)) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    const handleScroll = () => {
+      updateMenuPosition();
+    };
+
+    const handleResize = () => {
+      updateMenuPosition();
+    };
+
+    // IMPORTANT:
+    // Use window.document, not document,
+    // because "document" is your prop name.
+    window.document.addEventListener("mousedown", handleOutsideClick);
+
+    window.document.addEventListener("keydown", handleEscape);
+
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      window.document.removeEventListener("mousedown", handleOutsideClick);
+
+      window.document.removeEventListener("keydown", handleEscape);
+
+      window.removeEventListener("scroll", handleScroll, true);
+
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [isOpen]);
+
+  // -------------------------------------------------------------------------
+  // ACTION HANDLER
+  // -------------------------------------------------------------------------
+
+  const runAction = (action?: (document: Document) => void) => {
+    if (!action) {
+      return;
+    }
+
+    setIsOpen(false);
+    action(file);
+  };
+
+  // -------------------------------------------------------------------------
+  // MENU
+  // -------------------------------------------------------------------------
+
+  const menu = isOpen
+    ? createPortal(
         <div
           className="
-            absolute
-            right-0
-            top-full
-            z-30
-            mt-2
+            fixed
+            z-9999
             w-52
             overflow-hidden
             rounded-xl
@@ -92,17 +194,22 @@ const DocumentActionMenu = ({
             border-slate-200
             bg-white
             p-1.5
-            shadow-lg
+            shadow-xl
           "
+          style={{
+            top: menuPosition.top,
+            left: menuPosition.left,
+          }}
+          onMouseDown={(event) => {
+            event.stopPropagation();
+          }}
         >
-          {/* ============================================================
-              VIEW
-          ============================================================ */}
+          {/* VIEW */}
 
           {onView && (
             <button
               type="button"
-              onClick={() => onView(document)}
+              onClick={() => runAction(onView)}
               className="
                 flex
                 w-full
@@ -124,14 +231,12 @@ const DocumentActionMenu = ({
             </button>
           )}
 
-          {/* ============================================================
-              DOWNLOAD
-          ============================================================ */}
+          {/* DOWNLOAD */}
 
           {onDownload && (
             <button
               type="button"
-              onClick={() => onDownload(document)}
+              onClick={() => runAction(onDownload)}
               className="
                 flex
                 w-full
@@ -153,9 +258,7 @@ const DocumentActionMenu = ({
             </button>
           )}
 
-          {/* ============================================================
-              AI METADATA
-          ============================================================ */}
+          {/* AI METADATA */}
 
           {onAIMetadata && (
             <>
@@ -163,7 +266,7 @@ const DocumentActionMenu = ({
 
               <button
                 type="button"
-                onClick={() => onAIMetadata(document)}
+                onClick={() => runAction(onAIMetadata)}
                 className="
                   flex
                   w-full
@@ -186,20 +289,16 @@ const DocumentActionMenu = ({
             </>
           )}
 
-          {/* ============================================================
-              EDIT ACTIONS
-          ============================================================ */}
+          {/* EDIT ACTIONS */}
 
           {canEdit && (onRename || onMove || onReplace || onVersionHistory) && (
             <>
               <div className="my-1 border-t border-slate-100" />
 
-              {/* RENAME */}
-
               {onRename && (
                 <button
                   type="button"
-                  onClick={() => onRename(document)}
+                  onClick={() => runAction(onRename)}
                   className="
                       flex
                       w-full
@@ -221,12 +320,10 @@ const DocumentActionMenu = ({
                 </button>
               )}
 
-              {/* MOVE */}
-
               {onMove && (
                 <button
                   type="button"
-                  onClick={() => onMove(document)}
+                  onClick={() => runAction(onMove)}
                   className="
                       flex
                       w-full
@@ -248,12 +345,10 @@ const DocumentActionMenu = ({
                 </button>
               )}
 
-              {/* REPLACE */}
-
               {onReplace && (
                 <button
                   type="button"
-                  onClick={() => onReplace(document)}
+                  onClick={() => runAction(onReplace)}
                   className="
                       flex
                       w-full
@@ -275,12 +370,10 @@ const DocumentActionMenu = ({
                 </button>
               )}
 
-              {/* VERSION HISTORY */}
-
               {onVersionHistory && (
                 <button
                   type="button"
-                  onClick={() => onVersionHistory(document)}
+                  onClick={() => runAction(onVersionHistory)}
                   className="
                       flex
                       w-full
@@ -304,62 +397,56 @@ const DocumentActionMenu = ({
             </>
           )}
 
-          {/* ============================================================
-              SHARING
-          ============================================================ */}
+          {/* SHARING */}
 
           {canManage && (onShare || onManageAccess) && (
             <>
               <div className="my-1 border-t border-slate-100" />
 
-              {/* SHARE */}
-
               {onShare && (
                 <button
                   type="button"
-                  onClick={() => onShare(document)}
+                  onClick={() => runAction(onShare)}
                   className="
-                      flex
-                      w-full
-                      items-center
-                      gap-2.5
-                      rounded-lg
-                      px-3
-                      py-2
-                      text-left
-                      text-sm
-                      text-slate-600
-                      transition-colors
-                      hover:bg-teal-50
-                      hover:text-teal-700
-                    "
+                    flex
+                    w-full
+                    items-center
+                    gap-2.5
+                    rounded-lg
+                    px-3
+                    py-2
+                    text-left
+                    text-sm
+                    text-slate-600
+                    transition-colors
+                    hover:bg-teal-50
+                    hover:text-teal-700
+                  "
                 >
                   <Share2 className="h-4 w-4 text-teal-500" />
                   <span>Share</span>
                 </button>
               )}
 
-              {/* MANAGE ACCESS */}
-
               {onManageAccess && (
                 <button
                   type="button"
-                  onClick={() => onManageAccess(document)}
+                  onClick={() => runAction(onManageAccess)}
                   className="
-                      flex
-                      w-full
-                      items-center
-                      gap-2.5
-                      rounded-lg
-                      px-3
-                      py-2
-                      text-left
-                      text-sm
-                      text-slate-600
-                      transition-colors
-                      hover:bg-teal-50
-                      hover:text-teal-700
-                    "
+                    flex
+                    w-full
+                    items-center
+                    gap-2.5
+                    rounded-lg
+                    px-3
+                    py-2
+                    text-left
+                    text-sm
+                    text-slate-600
+                    transition-colors
+                    hover:bg-teal-50
+                    hover:text-teal-700
+                  "
                 >
                   <Users className="h-4 w-4 text-teal-500" />
                   <span>Manage Access</span>
@@ -368,61 +455,55 @@ const DocumentActionMenu = ({
             </>
           )}
 
-          {/* ============================================================
-              MANAGEMENT ACTIONS
-          ============================================================ */}
+          {/* MANAGEMENT */}
 
           {canManage && (onReprocess || onDelete) && (
             <>
               <div className="my-1 border-t border-slate-100" />
 
-              {/* REPROCESS */}
-
               {onReprocess && (
                 <button
                   type="button"
-                  onClick={() => onReprocess(document)}
+                  onClick={() => runAction(onReprocess)}
                   className="
-                      flex
-                      w-full
-                      items-center
-                      gap-2.5
-                      rounded-lg
-                      px-3
-                      py-2
-                      text-left
-                      text-sm
-                      text-slate-600
-                      transition-colors
-                      hover:bg-slate-50
-                      hover:text-slate-800
-                    "
+                    flex
+                    w-full
+                    items-center
+                    gap-2.5
+                    rounded-lg
+                    px-3
+                    py-2
+                    text-left
+                    text-sm
+                    text-slate-600
+                    transition-colors
+                    hover:bg-slate-50
+                    hover:text-slate-800
+                  "
                 >
                   <RefreshCw className="h-4 w-4 text-slate-400" />
                   <span>Reprocess</span>
                 </button>
               )}
 
-              {/* DELETE */}
-
               {onDelete && (
                 <button
                   type="button"
-                  onClick={() => onDelete(document)}
+                  onClick={() => runAction(onDelete)}
                   className="
-                      flex
-                      w-full
-                      items-center
-                      gap-2.5
-                      rounded-lg
-                      px-3
-                      py-2
-                      text-left
-                      text-sm
-                      text-red-600
-                      transition-colors
-                      hover:bg-red-50
-                    "
+                    flex
+                    w-full
+                    items-center
+                    gap-2.5
+                    rounded-lg
+                    px-3
+                    py-2
+                    text-left
+                    text-sm
+                    text-red-600
+                    transition-colors
+                    hover:bg-red-50
+                  "
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>Delete</span>
@@ -430,9 +511,43 @@ const DocumentActionMenu = ({
               )}
             </>
           )}
-        </div>
-      </details>
-    </div>
+        </div>,
+        window.document.body,
+      )
+    : null;
+
+  return (
+    <>
+      {/* BUTTON STAYS INSIDE THE FILE CARD */}
+
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={handleToggle}
+        className="
+          flex
+          h-8
+          w-8
+          cursor-pointer
+          items-center
+          justify-center
+          rounded-lg
+          text-slate-400
+          transition-colors
+          hover:bg-slate-100
+          hover:text-slate-700
+        "
+        title="More options"
+        aria-label={`More options for ${file.name}`}
+        aria-expanded={isOpen}
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+
+      {/* MENU IS RENDERED DIRECTLY UNDER BODY */}
+
+      {menu}
+    </>
   );
 };
 

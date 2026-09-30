@@ -20,28 +20,21 @@ import { selectActiveFolderId } from "../../redux/features/folders/folderSelecto
 export default function MainLayout() {
   const dispatch = useAppDispatch();
 
-  const [activeSection, setActiveSection] =
-    useState<string>("all-files");
+  const [activeSection, setActiveSection] = useState<string>("all-files");
 
-  const [selectedTag, setSelectedTag] =
-    useState<string | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] =
-    useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const [searchScope, setSearchScope] =
-    useState<DocumentSearchScope>("ALL");
+  const [searchScope, setSearchScope] = useState<DocumentSearchScope>("ALL");
 
-  const [isUploadModalOpen, setIsUploadModalOpen] =
-    useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  const [isFolderModalOpen, setIsFolderModalOpen] =
-    useState(false);
+  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
 
   const toasts = useAppSelector(selectToasts);
 
-  const activeFolderId =
-    useAppSelector(selectActiveFolderId);
+  const activeFolderId = useAppSelector(selectActiveFolderId);
 
   // ---------------------------------------------------------
   // TOAST
@@ -85,71 +78,65 @@ export default function MainLayout() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-800 antialiased">
-      {/* GLOBAL NAVBAR */}
-      <Navbar
-        searchQuery={searchQuery}
-        searchScope={searchScope}
-        onSearch={setSearchQuery}
-        onSearchScopeChange={setSearchScope}
-        onUploadClick={() => setIsUploadModalOpen(true)}
-        onLogout={handleLogout}
-      />
-
-      {/* MAIN AREA */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* SIDEBAR */}
-        <Sidebar
-          activeSection={activeSection}
-          onSelectSection={handleSelectSection}
-          onSelectTag={handleSelectTag}
-          onCreateFolderClick={() =>
-            setIsFolderModalOpen(true)
-          }
-          onUpgradeClick={() =>
-            alert("Storage upgrade requested.")
-          }
+    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans text-slate-800 antialiased">
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* GLOBAL NAVBAR */}
+        <Navbar
+          searchQuery={searchQuery}
+          searchScope={searchScope}
+          onSearch={setSearchQuery}
+          onSearchScopeChange={setSearchScope}
+          onLogout={handleLogout}
         />
 
-        {/* CONTENT */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="min-h-[60vh]">
-            <Outlet
-              context={{
-                activeSection,
-                searchQuery,
-                searchScope,
-                selectedTag,
-                onUploadClick: () =>
-                  setIsUploadModalOpen(true),
-              }}
-            />
-          </div>
-        </main>
+        {/* MAIN APPLICATION BODY */}
+        <div className="relative flex flex-1 overflow-hidden">
+          {/* SIDEBAR */}
+          <Sidebar
+            activeSection={activeSection}
+            onSelectSection={handleSelectSection}
+            onSelectTag={handleSelectTag}
+            onCreateFolderClick={() => setIsFolderModalOpen(true)}
+            onUpgradeClick={() => alert("Storage upgrade requested.")}
+          />
+
+          {/* DASHBOARD & OUTLET CONTENT AREA */}
+          <main className="flex-1 overflow-hidden p-4 sm:p-6 lg:p-8">
+            <div className="h-full w-full overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
+              <Outlet
+                context={{
+                  activeSection,
+                  searchQuery,
+                  searchScope,
+                  selectedTag,
+                  onUploadClick: () => setIsUploadModalOpen(true),
+                  onClearFilter: () => {
+                    setSelectedTag(null);
+                    setSearchQuery("");
+                    setSearchScope("ALL");
+                  },
+                }}
+              />
+            </div>
+          </main>
+        </div>
       </div>
 
       {/* CREATE FOLDER MODAL */}
       <CreateFolderModal
         isOpen={isFolderModalOpen}
-        onClose={() =>
-          setIsFolderModalOpen(false)
-        }
+        onClose={() => setIsFolderModalOpen(false)}
       />
 
       {/* UPLOAD DOCUMENT MODAL */}
       <UploadDocumentModal
         isOpen={isUploadModalOpen}
         activeFolderId={activeFolderId}
-        onClose={() =>
-          setIsUploadModalOpen(false)
-        }
+        onClose={() => setIsUploadModalOpen(false)}
       />
 
       {/* GLOBAL TOASTS */}
-      <ToastContainer
-        toasts={toasts}
-        onClose={handleCloseToast}
-      />
+      <ToastContainer toasts={toasts} onClose={handleCloseToast} />
     </div>
   );
 }

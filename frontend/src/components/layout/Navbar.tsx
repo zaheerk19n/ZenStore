@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
-  Upload,
   Bell,
   User,
   Settings,
@@ -35,7 +34,6 @@ interface NavbarProps {
   searchScope?: DocumentSearchScope;
   onSearch?: (query: string) => void;
   onSearchScopeChange?: (scope: DocumentSearchScope) => void;
-  onUploadClick?: () => void;
   onLogout?: () => void;
 }
 
@@ -44,7 +42,6 @@ export default function Navbar({
   searchScope: propSearchScope = "ALL",
   onSearch,
   onSearchScopeChange,
-  onUploadClick,
   onLogout: propOnLogout,
 }: NavbarProps) {
   const navigate = useNavigate();
@@ -152,11 +149,6 @@ export default function Navbar({
     onSearchScopeChange?.(scope);
   };
 
-  const handleUpload = () => {
-    setIsMobileMenuOpen(false);
-    onUploadClick?.();
-  };
-
   const handleNotificationClick = (id: string) => {
     dispatch(markNotificationAsReadAsync(id));
   };
@@ -191,7 +183,7 @@ export default function Navbar({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-slate-200 bg-white">
+    <header className="sticky top-0 z-40 h-18 border-b border-slate-200 bg-white">
       <div className="h-full px-4 sm:px-6">
         <div className="flex h-full items-center gap-4">
           {/* BRAND */}
@@ -217,11 +209,11 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* SEARCH */}
+          {/* SEARCH (ENHANCED & SMALLER) */}
           <div className="hidden min-w-0 flex-1 md:flex">
-            <div className="relative mx-auto flex w-full max-w-3xl">
+            <div className="relative mx-auto flex w-full max-w-xl">
               <div className="relative min-w-0 flex-1">
-                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
 
                 <input
                   ref={searchInputRef}
@@ -229,10 +221,10 @@ export default function Navbar({
                   value={searchQuery}
                   onChange={handleSearchChange}
                   placeholder="Search documents, tags, or keywords..."
-                  className="h-10 w-full rounded-l-lg border border-r-0 border-slate-200 bg-slate-50 pl-10 pr-16 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                  className="h-9 w-full rounded-l-lg border border-r-0 border-slate-200 bg-slate-50/80 pl-9 pr-14 text-xs text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
                 />
 
-                <kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 shadow-sm lg:block">
+                <kbd className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-medium text-slate-400 shadow-2xs lg:block">
                   {navigator.platform.toLowerCase().includes("mac")
                     ? "⌘ K"
                     : "Ctrl K"}
@@ -243,7 +235,7 @@ export default function Navbar({
                 value={searchScope}
                 onChange={handleSearchScopeChange}
                 aria-label="Search scope"
-                className="h-10 rounded-r-lg border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-600 outline-none transition-colors hover:bg-slate-200 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15"
+                className="h-9 rounded-r-lg border border-slate-200 bg-slate-100 px-2.5 text-xs font-semibold text-slate-600 outline-none transition-colors hover:bg-slate-200/80 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/15"
               >
                 <option value="ALL">All</option>
                 <option value="OWNED">Owned</option>
@@ -254,16 +246,6 @@ export default function Navbar({
 
           {/* RIGHT ACTIONS */}
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {/* UPLOAD */}
-            <button
-              type="button"
-              onClick={onUploadClick}
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 active:bg-teal-900"
-            >
-              <Upload className="h-4 w-4" />
-              <span className="hidden lg:inline">Upload</span>
-            </button>
-
             {/* AI STATUS */}
             <div className="hidden items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1.5 xl:flex">
               <span className="relative flex h-2 w-2">
@@ -516,14 +498,14 @@ export default function Navbar({
           {/* Mobile Search */}
           <div>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
 
               <input
                 type="text"
                 value={searchQuery}
                 onChange={handleSearchChange}
                 placeholder="Search documents..."
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 text-xs outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
               />
             </div>
 
@@ -531,7 +513,7 @@ export default function Navbar({
               value={searchScope}
               onChange={handleSearchScopeChange}
               aria-label="Search scope"
-              className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+              className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
             >
               <option value="ALL">All Documents</option>
               <option value="OWNED">My Documents</option>
@@ -556,15 +538,6 @@ export default function Navbar({
 
           {/* Mobile Actions */}
           <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
-            <button
-              type="button"
-              onClick={handleUpload}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
-            >
-              <Upload className="h-4 w-4 text-teal-700" />
-              <span>Upload Document</span>
-            </button>
-
             <button
               type="button"
               onClick={() => {

@@ -2,7 +2,6 @@ package com.zenstore.controller;
 
 import com.zenstore.document.FileTypePolicy;
 import com.zenstore.dto.*;
-
 import com.zenstore.entity.Document;
 import com.zenstore.enums.SearchScope;
 import com.zenstore.service.DocumentService;
@@ -53,7 +52,8 @@ public class DocumentController {
     }
 
     /**
-     * List the caller's own documents.
+     * List documents visible to the caller.
+     * Includes owned and shared documents.
      * Supports search, category, folder and root-level filtering.
      */
     @GetMapping
@@ -66,7 +66,7 @@ public class DocumentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-                return documentService.search(
+        return documentService.search(
                 user.id(),
                 SearchScope.ALL,
                 q,
@@ -79,7 +79,7 @@ public class DocumentController {
     }
 
     /**
-     * Search all documents visible to the caller.
+     * Search documents visible to the caller.
      * scope can be ALL, OWNED or SHARED.
      */
     @GetMapping("/search")
@@ -112,21 +112,22 @@ public class DocumentController {
     ) {
         return documentService.categories(user.id());
     }
-        /**
-         * Returns the caller's most recently updated documents.
-         */
-        @GetMapping("/recent")
-        public Object recent(
-                @AuthenticationPrincipal AuthUser user,
-                @RequestParam(defaultValue = "0") int page,
-                @RequestParam(defaultValue = "6") int size
-        ) {
+
+    /**
+     * Returns the caller's most recently updated documents.
+     */
+    @GetMapping("/recent")
+    public Object recent(
+            @AuthenticationPrincipal AuthUser user,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size
+    ) {
         return documentService.recent(
                 user.id(),
                 page,
                 size
         );
-        }
+    }
 
     @GetMapping("/{id}")
     public DocumentResponse get(
@@ -160,8 +161,8 @@ public class DocumentController {
             @RequestBody MoveDocumentRequest req
     ) {
         return documentService.move(
-                user.id(),
                 id,
+                user.id(),
                 req.folderId()
         );
     }
@@ -215,8 +216,16 @@ public class DocumentController {
             @PathVariable UUID id,
             @RequestParam(defaultValue = "false") boolean download
     ) {
-        DownloadResult result = documentService.download(id, user.id());
-        return stream(result.document(), result.asset(), download);
+        DownloadResult result = documentService.download(
+                id,
+                user.id()
+        );
+
+        return stream(
+                result.document(),
+                result.asset(),
+                download
+        );
     }
 
     // ---------- version history ----------
@@ -229,7 +238,10 @@ public class DocumentController {
             @AuthenticationPrincipal AuthUser user,
             @PathVariable UUID id
     ) {
-        return documentService.listVersions(user.id(), id);
+        return documentService.listVersions(
+                id,
+                user.id()
+        );
     }
 
     /**
@@ -243,9 +255,17 @@ public class DocumentController {
             @RequestParam(defaultValue = "false") boolean download
     ) {
         DownloadResult result =
-                documentService.downloadVersion(user.id(), id, versionId);
+                documentService.downloadVersion(
+                        id,
+                        versionId,
+                        user.id()
+                );
 
-        return stream(result.document(), result.asset(), download);
+        return stream(
+                result.document(),
+                result.asset(),
+                download
+        );
     }
 
     /**
@@ -259,9 +279,9 @@ public class DocumentController {
             @PathVariable UUID versionId
     ) {
         return documentService.restoreVersion(
-                user.id(),
                 id,
-                versionId
+                versionId,
+                user.id()
         );
     }
 
@@ -271,7 +291,8 @@ public class DocumentController {
             boolean download
     ) {
         boolean inline =
-                !download && fileTypes.isInlineViewable(doc.getMimeType());
+                !download &&
+                fileTypes.isInlineViewable(doc.getMimeType());
 
         String mime =
                 doc.getMimeType().startsWith("text/")
