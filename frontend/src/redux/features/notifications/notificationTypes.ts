@@ -7,6 +7,11 @@ export type NotificationType =
 export interface Notification {
   id: string;
   type: NotificationType;
+
+  actorUserId?: string;
+  actorName?: string;
+  actorEmail?: string;
+  
   title: string;
   message: string;
   isRead: boolean;

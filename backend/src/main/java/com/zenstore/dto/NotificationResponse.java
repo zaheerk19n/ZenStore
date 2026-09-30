@@ -9,6 +9,9 @@ import java.util.UUID;
 public record NotificationResponse(
         UUID id,
         NotificationType type,
+        UUID actorUserId,
+        String actorName,
+        String actorEmail,
         String title,
         String message,
         boolean isRead,
@@ -16,10 +19,17 @@ public record NotificationResponse(
         UUID documentId
 ) {
 
-    public static NotificationResponse from(Notification notification) {
+    public static NotificationResponse from(
+            Notification notification,
+            String actorName,
+            String actorEmail
+    ) {
         return new NotificationResponse(
                 notification.getId(),
                 notification.getType(),
+                notification.getActorUserId(),
+                actorName,
+                actorEmail,
                 notification.getTitle(),
                 notification.getMessage(),
                 notification.isRead(),

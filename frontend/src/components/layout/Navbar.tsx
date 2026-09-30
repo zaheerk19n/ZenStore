@@ -61,15 +61,15 @@ export default function Navbar({
   const [searchQuery, setSearchQuery] = useState(propSearchQuery);
   const [searchScope, setSearchScope] =
     useState<DocumentSearchScope>(propSearchScope);
+
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const notifications = useAppSelector(selectNotifications);
-
-  const notificationsCount = useAppSelector(selectUnreadNotificationCount);
-  const notificationRef = useRef<HTMLDivElement>(null);
-
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
+  const notifications = useAppSelector(selectNotifications);
+  const notificationsCount = useAppSelector(selectUnreadNotificationCount);
+
+  const notificationRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -96,7 +96,7 @@ export default function Navbar({
     setSearchScope(propSearchScope);
   }, [propSearchScope]);
 
-  // Close profile dropdown when clicking outside
+  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -366,6 +366,25 @@ export default function Navbar({
                               {notification.message}
                             </p>
 
+                            {/* Actor details for shared documents */}
+                            {notification.type === "DOCUMENT_SHARED" &&
+                              (notification.actorName ||
+                                notification.actorEmail) && (
+                                <div className="mt-1.5 rounded-md bg-slate-50 px-2 py-1.5">
+                                  {notification.actorName && (
+                                    <p className="text-[10px] font-semibold text-slate-600">
+                                      Shared by: {notification.actorName}
+                                    </p>
+                                  )}
+
+                                  {notification.actorEmail && (
+                                    <p className="truncate text-[10px] text-slate-400">
+                                      {notification.actorEmail}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
                             <p className="mt-1 text-[10px] text-slate-400">
                               {new Date(
                                 notification.createdAt,
@@ -550,6 +569,7 @@ export default function Navbar({
               type="button"
               onClick={() => {
                 setIsMobileMenuOpen(false);
+                setIsNotificationsOpen(true);
               }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
@@ -585,7 +605,7 @@ export default function Navbar({
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>

@@ -10,10 +10,18 @@ import java.util.UUID;
 @Table(
         name = "notifications",
         indexes = {
-                @Index(name = "idx_notifications_user_created",
-                        columnList = "user_id, created_at"),
-                @Index(name = "idx_notifications_user_read",
-                        columnList = "user_id, is_read")
+                @Index(
+                        name = "idx_notifications_user_created",
+                        columnList = "user_id, created_at"
+                ),
+                @Index(
+                        name = "idx_notifications_user_read",
+                        columnList = "user_id, is_read"
+                ),
+                @Index(
+                        name = "idx_notifications_actor",
+                        columnList = "actor_user_id"
+                )
         }
 )
 public class Notification {
@@ -24,6 +32,9 @@ public class Notification {
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
+
+    @Column(name = "actor_user_id")
+    private UUID actorUserId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
@@ -61,6 +72,14 @@ public class Notification {
 
     public void setUserId(UUID userId) {
         this.userId = userId;
+    }
+
+    public UUID getActorUserId() {
+        return actorUserId;
+    }
+
+    public void setActorUserId(UUID actorUserId) {
+        this.actorUserId = actorUserId;
     }
 
     public NotificationType getType() {
