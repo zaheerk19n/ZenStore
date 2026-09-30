@@ -10,6 +10,7 @@ import {
   History,
   Share2,
   Users,
+  Sparkles,
 } from "lucide-react";
 
 import type { Document } from "../../redux/features/documents/documentTypes";
@@ -24,7 +25,10 @@ interface DocumentActionMenuProps {
   onReplace?: (document: Document) => void;
   onRename?: (document: Document) => void;
   onMove?: (document: Document) => void;
+
+  onAIMetadata?: (document: Document) => void;
   onReprocess?: (document: Document) => void;
+
   onDelete?: (document: Document) => void;
 
   onShare?: (document: Document) => void;
@@ -39,14 +43,14 @@ const DocumentActionMenu = ({
   onReplace,
   onRename,
   onMove,
+  onAIMetadata,
   onReprocess,
   onDelete,
   onShare,
   onManageAccess,
 }: DocumentActionMenuProps) => {
   const canEdit =
-    document.myAccess === "OWNER" ||
-    document.myAccess === "EDITOR";
+    document.myAccess === "OWNER" || document.myAccess === "EDITOR";
 
   const canManage = document.myAccess === "OWNER";
 
@@ -91,7 +95,10 @@ const DocumentActionMenu = ({
             shadow-lg
           "
         >
-          {/* VIEW */}
+          {/* ============================================================
+              VIEW
+          ============================================================ */}
+
           {onView && (
             <button
               type="button"
@@ -117,7 +124,10 @@ const DocumentActionMenu = ({
             </button>
           )}
 
-          {/* DOWNLOAD */}
+          {/* ============================================================
+              DOWNLOAD
+          ============================================================ */}
+
           {onDownload && (
             <button
               type="button"
@@ -143,21 +153,54 @@ const DocumentActionMenu = ({
             </button>
           )}
 
-          {/* EDIT ACTIONS */}
-          {canEdit &&
-            (onRename ||
-              onMove ||
-              onReplace ||
-              onVersionHistory) && (
-              <>
-                <div className="my-1 border-t border-slate-100" />
+          {/* ============================================================
+              AI METADATA
+          ============================================================ */}
 
-                {/* RENAME */}
-                {onRename && (
-                  <button
-                    type="button"
-                    onClick={() => onRename(document)}
-                    className="
+          {onAIMetadata && (
+            <>
+              <div className="my-1 border-t border-slate-100" />
+
+              <button
+                type="button"
+                onClick={() => onAIMetadata(document)}
+                className="
+                  flex
+                  w-full
+                  items-center
+                  gap-2.5
+                  rounded-lg
+                  px-3
+                  py-2
+                  text-left
+                  text-sm
+                  text-slate-600
+                  transition-colors
+                  hover:bg-teal-50
+                  hover:text-teal-700
+                "
+              >
+                <Sparkles className="h-4 w-4 text-teal-500" />
+                <span>AI Metadata</span>
+              </button>
+            </>
+          )}
+
+          {/* ============================================================
+              EDIT ACTIONS
+          ============================================================ */}
+
+          {canEdit && (onRename || onMove || onReplace || onVersionHistory) && (
+            <>
+              <div className="my-1 border-t border-slate-100" />
+
+              {/* RENAME */}
+
+              {onRename && (
+                <button
+                  type="button"
+                  onClick={() => onRename(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -172,18 +215,19 @@ const DocumentActionMenu = ({
                       hover:bg-slate-50
                       hover:text-slate-800
                     "
-                  >
-                    <Pencil className="h-4 w-4 text-slate-400" />
-                    <span>Rename</span>
-                  </button>
-                )}
+                >
+                  <Pencil className="h-4 w-4 text-slate-400" />
+                  <span>Rename</span>
+                </button>
+              )}
 
-                {/* MOVE */}
-                {onMove && (
-                  <button
-                    type="button"
-                    onClick={() => onMove(document)}
-                    className="
+              {/* MOVE */}
+
+              {onMove && (
+                <button
+                  type="button"
+                  onClick={() => onMove(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -198,18 +242,19 @@ const DocumentActionMenu = ({
                       hover:bg-slate-50
                       hover:text-slate-800
                     "
-                  >
-                    <FolderInput className="h-4 w-4 text-slate-400" />
-                    <span>Move</span>
-                  </button>
-                )}
+                >
+                  <FolderInput className="h-4 w-4 text-slate-400" />
+                  <span>Move</span>
+                </button>
+              )}
 
-                {/* REPLACE */}
-                {onReplace && (
-                  <button
-                    type="button"
-                    onClick={() => onReplace(document)}
-                    className="
+              {/* REPLACE */}
+
+              {onReplace && (
+                <button
+                  type="button"
+                  onClick={() => onReplace(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -224,20 +269,19 @@ const DocumentActionMenu = ({
                       hover:bg-slate-50
                       hover:text-slate-800
                     "
-                  >
-                    <FileUp className="h-4 w-4 text-slate-400" />
-                    <span>Replace</span>
-                  </button>
-                )}
+                >
+                  <FileUp className="h-4 w-4 text-slate-400" />
+                  <span>Replace</span>
+                </button>
+              )}
 
-                {/* VERSION HISTORY */}
-                {onVersionHistory && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onVersionHistory(document)
-                    }
-                    className="
+              {/* VERSION HISTORY */}
+
+              {onVersionHistory && (
+                <button
+                  type="button"
+                  onClick={() => onVersionHistory(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -252,26 +296,29 @@ const DocumentActionMenu = ({
                       hover:bg-slate-50
                       hover:text-slate-800
                     "
-                  >
-                    <History className="h-4 w-4 text-slate-400" />
-                    <span>Version History</span>
-                  </button>
-                )}
-              </>
-            )}
+                >
+                  <History className="h-4 w-4 text-slate-400" />
+                  <span>Version History</span>
+                </button>
+              )}
+            </>
+          )}
 
-          {/* SHARING */}
-          {canManage &&
-            (onShare || onManageAccess) && (
-              <>
-                <div className="my-1 border-t border-slate-100" />
+          {/* ============================================================
+              SHARING
+          ============================================================ */}
 
-                {/* SHARE */}
-                {onShare && (
-                  <button
-                    type="button"
-                    onClick={() => onShare(document)}
-                    className="
+          {canManage && (onShare || onManageAccess) && (
+            <>
+              <div className="my-1 border-t border-slate-100" />
+
+              {/* SHARE */}
+
+              {onShare && (
+                <button
+                  type="button"
+                  onClick={() => onShare(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -286,20 +333,19 @@ const DocumentActionMenu = ({
                       hover:bg-teal-50
                       hover:text-teal-700
                     "
-                  >
-                    <Share2 className="h-4 w-4 text-teal-500" />
-                    <span>Share</span>
-                  </button>
-                )}
+                >
+                  <Share2 className="h-4 w-4 text-teal-500" />
+                  <span>Share</span>
+                </button>
+              )}
 
-                {/* MANAGE ACCESS */}
-                {onManageAccess && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onManageAccess(document)
-                    }
-                    className="
+              {/* MANAGE ACCESS */}
+
+              {onManageAccess && (
+                <button
+                  type="button"
+                  onClick={() => onManageAccess(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -314,26 +360,29 @@ const DocumentActionMenu = ({
                       hover:bg-teal-50
                       hover:text-teal-700
                     "
-                  >
-                    <Users className="h-4 w-4 text-teal-500" />
-                    <span>Manage Access</span>
-                  </button>
-                )}
-              </>
-            )}
+                >
+                  <Users className="h-4 w-4 text-teal-500" />
+                  <span>Manage Access</span>
+                </button>
+              )}
+            </>
+          )}
 
-          {/* MANAGEMENT ACTIONS */}
-          {canManage &&
-            (onReprocess || onDelete) && (
-              <>
-                <div className="my-1 border-t border-slate-100" />
+          {/* ============================================================
+              MANAGEMENT ACTIONS
+          ============================================================ */}
 
-                {/* REPROCESS */}
-                {onReprocess && (
-                  <button
-                    type="button"
-                    onClick={() => onReprocess(document)}
-                    className="
+          {canManage && (onReprocess || onDelete) && (
+            <>
+              <div className="my-1 border-t border-slate-100" />
+
+              {/* REPROCESS */}
+
+              {onReprocess && (
+                <button
+                  type="button"
+                  onClick={() => onReprocess(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -348,18 +397,19 @@ const DocumentActionMenu = ({
                       hover:bg-slate-50
                       hover:text-slate-800
                     "
-                  >
-                    <RefreshCw className="h-4 w-4 text-slate-400" />
-                    <span>Reprocess</span>
-                  </button>
-                )}
+                >
+                  <RefreshCw className="h-4 w-4 text-slate-400" />
+                  <span>Reprocess</span>
+                </button>
+              )}
 
-                {/* DELETE */}
-                {onDelete && (
-                  <button
-                    type="button"
-                    onClick={() => onDelete(document)}
-                    className="
+              {/* DELETE */}
+
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(document)}
+                  className="
                       flex
                       w-full
                       items-center
@@ -373,13 +423,13 @@ const DocumentActionMenu = ({
                       transition-colors
                       hover:bg-red-50
                     "
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Delete</span>
-                  </button>
-                )}
-              </>
-            )}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
       </details>
     </div>

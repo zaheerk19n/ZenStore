@@ -39,7 +39,7 @@ app:
     api-secret: ${CLOUDINARY_API_SECRET:}
 
   ai:
-    enabled: ${AI_ENABLED:false}
+    enabled: ${AI_ENABLED:true}
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
     api-key: ${AI_SERVICE_API_KEY:dev-only-change-me}
     read-timeout-seconds: 120

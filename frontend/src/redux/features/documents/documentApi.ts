@@ -8,6 +8,11 @@ import type {
   RenameDocumentRequest,
   UploadDocumentRequest,
 } from "./documentTypes";
+
+// -------------------------------------------------------------------------
+// TYPES
+// -------------------------------------------------------------------------
+
 export interface DocumentPageResponse {
   content: Document[];
   totalElements: number;
@@ -23,6 +28,10 @@ export interface DocumentSearchParams {
   page?: number;
   size?: number;
 }
+
+// -------------------------------------------------------------------------
+// FETCH DOCUMENTS
+// -------------------------------------------------------------------------
 
 export const getDocumentsApi = async (
   folderId?: string | null,
@@ -51,8 +60,12 @@ export const searchDocumentsApi = async (
     "/api/documents/search",
     {
       params: {
-        ...(params.q?.trim() ? { q: params.q.trim() } : {}),
-        ...(params.category ? { category: params.category } : {}),
+        ...(params.q?.trim()
+          ? { q: params.q.trim() }
+          : {}),
+        ...(params.category
+          ? { category: params.category }
+          : {}),
         scope: params.scope ?? "ALL",
         page: params.page ?? 0,
         size: params.size ?? 20,
@@ -62,6 +75,10 @@ export const searchDocumentsApi = async (
 
   return response.data;
 };
+
+// -------------------------------------------------------------------------
+// UPLOAD DOCUMENT
+// -------------------------------------------------------------------------
 
 export const uploadDocumentApi = async (
   data: UploadDocumentRequest,
@@ -82,6 +99,10 @@ export const uploadDocumentApi = async (
   return response.data;
 };
 
+// -------------------------------------------------------------------------
+// RENAME DOCUMENT
+// -------------------------------------------------------------------------
+
 export const renameDocumentApi = async (
   documentId: string,
   data: RenameDocumentRequest,
@@ -93,6 +114,10 @@ export const renameDocumentApi = async (
 
   return response.data;
 };
+
+// -------------------------------------------------------------------------
+// MOVE DOCUMENT
+// -------------------------------------------------------------------------
 
 export const moveDocumentApi = async (
   documentId: string,
@@ -106,11 +131,19 @@ export const moveDocumentApi = async (
   return response.data;
 };
 
+// -------------------------------------------------------------------------
+// DELETE DOCUMENT
+// -------------------------------------------------------------------------
+
 export const deleteDocumentApi = async (
   documentId: string,
 ): Promise<void> => {
   await api.delete(`/api/documents/${documentId}`);
 };
+
+// -------------------------------------------------------------------------
+// DOCUMENT CONTENT
+// -------------------------------------------------------------------------
 
 export const getDocumentContentApi = async (
   documentId: string,
@@ -133,13 +166,14 @@ export const getDocumentContentApi = async (
 // CATEGORIES
 // -------------------------------------------------------------------------
 
-export const getDocumentCategoriesApi = async (): Promise<CategoryCount[]> => {
-  const response = await api.get<CategoryCount[]>(
-    "/api/documents/categories",
-  );
+export const getDocumentCategoriesApi =
+  async (): Promise<CategoryCount[]> => {
+    const response = await api.get<CategoryCount[]>(
+      "/api/documents/categories",
+    );
 
-  return response.data;
-};
+    return response.data;
+  };
 
 // -------------------------------------------------------------------------
 // REPLACE DOCUMENT CONTENT
@@ -156,6 +190,20 @@ export const replaceDocumentContentApi = async (
   const response = await api.put<Document>(
     `/api/documents/${documentId}/content`,
     formData,
+  );
+
+  return response.data;
+};
+
+// -------------------------------------------------------------------------
+// REPROCESS DOCUMENT WITH AI
+// -------------------------------------------------------------------------
+
+export const reprocessDocumentApi = async (
+  documentId: string,
+): Promise<Document> => {
+  const response = await api.post<Document>(
+    `/api/documents/${documentId}/reprocess`,
   );
 
   return response.data;

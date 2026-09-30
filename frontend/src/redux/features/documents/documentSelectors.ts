@@ -1,8 +1,10 @@
 import type { RootState } from "../../store";
 
-export const selectDocumentState = (state: RootState) => state.documents;
+export const selectDocumentState = (state: RootState) =>
+  state.documents;
 
-export const selectDocuments = (state: RootState) => state.documents.documents;
+export const selectDocuments = (state: RootState) =>
+  state.documents.documents;
 
 export const selectDocumentsLoading = (state: RootState) =>
   state.documents.loading;
@@ -13,7 +15,8 @@ export const selectDocumentsUploading = (state: RootState) =>
 export const selectDocumentRenaming = (state: RootState) =>
   state.documents.renaming;
 
-export const selectDocumentError = (state: RootState) => state.documents.error;
+export const selectDocumentError = (state: RootState) =>
+  state.documents.error;
 
 export const selectDocumentSearch = (state: RootState) =>
   state.documents.search;
@@ -30,17 +33,24 @@ export const selectDocumentSearchCategory = (state: RootState) =>
 export const selectDocumentSearchLoading = (state: RootState) =>
   state.documents.search.searching;
 
-export const selectDocumentSearchTotalElements = (state: RootState) =>
-  state.documents.search.totalElements;
+export const selectDocumentSearchTotalElements = (
+  state: RootState,
+) => state.documents.search.totalElements;
 
-export const selectDocumentSearchTotalPages = (state: RootState) =>
-  state.documents.search.totalPages;
+export const selectDocumentSearchTotalPages = (
+  state: RootState,
+) => state.documents.search.totalPages;
 
 export const selectDocumentCategories = (state: RootState) =>
   state.documents.categories;
 
-export const selectDocumentCategoriesLoading = (state: RootState) =>
-  state.documents.categoriesLoading;
+export const selectDocumentCategoriesLoading = (
+  state: RootState,
+) => state.documents.categoriesLoading;
 
 export const selectDocumentReplacing = (state: RootState) =>
   state.documents.replacing;
+
+export const selectDocumentReprocessing = (
+  state: RootState,
+) => state.documents.reprocessing;

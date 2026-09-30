@@ -18,6 +18,8 @@ import ReplaceDocumentModal from "../components/documents/ReplaceDocumentModal";
 import DocumentVersionHistoryModal from "../components/documents/DocumentVersionHistoryModal";
 import ShareDocumentModal from "../components/documents/ShareDocumentModal";
 import ManageCollaboratorsModal from "../components/documents/ManageCollaboratorsModal";
+import DocumentPreviewModal from "../components/documents/DocumentPreviewModal";
+import AIMetadataInspector from "../components/documents/AIMetadataInspector";
 
 import { fetchSharedDocuments } from "../redux/features/documentSharing/documentSharingSlice";
 
@@ -185,6 +187,12 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     useOutletContext<DashboardOutletContext>();
 
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
+    null,
+  );
+
+  const [previewDocument, setPreviewDocument] = useState<Document | null>(null);
+
+  const [aiMetadataDocument, setAIMetadataDocument] = useState<Document | null>(
     null,
   );
 
@@ -405,25 +413,12 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   // DOCUMENT ACTIONS
   // -------------------------------------------------------------------------
 
-  const handleViewDocument = async (document: Document) => {
-    try {
-      const blob = await getDocumentContentApi(document.id, false);
+  const handleViewDocument = (document: Document) => {
+    setPreviewDocument(document);
+  };
 
-      const url = URL.createObjectURL(blob);
-
-      window.open(url, "_blank", "noopener,noreferrer");
-
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 60_000);
-    } catch {
-      dispatch(
-        showToast({
-          type: "error",
-          message: "Failed to open the document.",
-        }),
-      );
-    }
+  const handleAIMetadata = (document: Document) => {
+    setAIMetadataDocument(document);
   };
 
   const handleDownloadDocument = async (document: Document) => {
@@ -606,6 +601,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
           document={document}
           onView={handleViewDocument}
           onDownload={handleDownloadDocument}
+          onAIMetadata={handleAIMetadata}
           onRename={handleRenameDocument}
           onMove={handleMoveDocument}
           onReplace={handleReplaceDocument}
@@ -638,6 +634,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
             document={document}
             onView={handleViewDocument}
             onDownload={handleDownloadDocument}
+            onAIMetadata={handleAIMetadata}
             onRename={handleRenameDocument}
             onMove={handleMoveDocument}
             onReplace={handleReplaceDocument}
@@ -935,6 +932,23 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
           </div>
         </div>
       </section>
+
+      {/* DOCUMENT PREVIEW MODAL */}
+      {previewDocument && (
+        <DocumentPreviewModal
+          document={previewDocument}
+          onClose={() => setPreviewDocument(null)}
+        />
+      )}
+
+      {/* AI METADATA INSPECTOR */}
+      {aiMetadataDocument && (
+        <AIMetadataInspector
+          document={aiMetadataDocument}
+          onClose={() => setAIMetadataDocument(null)}
+          onSuccess={refreshFolderContents}
+        />
+      )}
 
       {/* MOVE DOCUMENT MODAL */}
       {selectedDocument && (
