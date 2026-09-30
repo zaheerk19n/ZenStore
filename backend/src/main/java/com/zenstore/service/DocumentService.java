@@ -58,6 +58,22 @@ public class DocumentService {
     // UPLOAD
     // -------------------------------------------------------------------------
 
+    public static final long USER_QUOTA_BYTES = 1_073_741_824L; // 1 GB
+
+    public void checkUserQuota(UUID userId, long incomingSizeBytes) {
+        long currentDocBytes = documentRepository.sumSizeBytesByOwnerId(userId);
+        long currentVersionBytes = versionRepository.sumSizeBytesByOwnerId(userId);
+        long totalUsed = currentDocBytes + currentVersionBytes;
+        if (totalUsed + incomingSizeBytes > USER_QUOTA_BYTES) {
+            double usedMb = totalUsed / (1024.0 * 1024.0);
+            double incomingMb = incomingSizeBytes / (1024.0 * 1024.0);
+            throw new com.zenstore.common.ApiException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                String.format("1 GB user storage quota exceeded. Current usage: %.2f MB, incoming file: %.2f MB.", usedMb, incomingMb)
+            );
+        }
+    }
+
     public DocumentResponse upload(UUID userId, MultipartFile file, UUID folderId) {
 
         requireFile(file);
@@ -69,6 +85,7 @@ public class DocumentService {
         }
 
         byte[] content = readBytes(file);
+        checkUserQuota(userId, content.length);
 
         FileTypePolicy.FileType fileType = fileTypePolicy.resolve(fileName);
 
@@ -276,6 +293,7 @@ public class DocumentService {
         String fileName = sanitizeName(file.getOriginalFilename());
 
         byte[] content = readBytes(file);
+        checkUserQuota(document.getOwnerId(), content.length);
 
         FileTypePolicy.FileType fileType = fileTypePolicy.resolve(fileName);
 

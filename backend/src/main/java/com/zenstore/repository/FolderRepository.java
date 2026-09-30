@@ -16,4 +16,9 @@ public interface FolderRepository extends JpaRepository<Folder, UUID> {
     List<Folder> findByOwnerIdAndParentIdIsNullOrderByNameAsc(UUID ownerId);
 
     boolean existsByParentId(UUID parentId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Query("delete from Folder f where f.ownerId = :ownerId")
+    void deleteByOwnerId(@org.springframework.data.repository.query.Param("ownerId") UUID ownerId);
 }

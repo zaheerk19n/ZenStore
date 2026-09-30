@@ -52,11 +52,16 @@ public class AuthService {
         return refreshTokenDays * 24 * 60 * 60;
     }
 
+    public static final long MAX_USERS_CAP = 25;
+
     @Transactional
     public AuthResult register(RegisterRequest req) {
         String email = normalize(req.email());
         if (userRepository.existsByEmail(email)) {
             throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists");
+        }
+        if (userRepository.count() >= MAX_USERS_CAP) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Platform registration limit reached (maximum 25 users). Free slots will open if an existing user deletes their account.");
         }
         User user = new User();
         user.setName(req.name().trim());

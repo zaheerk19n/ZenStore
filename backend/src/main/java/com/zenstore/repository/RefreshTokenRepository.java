@@ -20,6 +20,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("update RefreshToken t set t.revoked = true where t.user.id = :userId and t.revoked = false")
     void revokeAllForUser(@Param("userId") UUID userId);
 
+    @Transactional
+    @Modifying
+    @Query("delete from RefreshToken t where t.user.id = :userId")
+    void deleteByUserId(@Param("userId") UUID userId);
+
     /** Expired tokens can never be used again. Revoked-but-unexpired ones are kept for reuse detection. */
     @Transactional
     @Modifying

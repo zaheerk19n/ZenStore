@@ -35,4 +35,9 @@ public interface DocumentPermissionRepository extends JpaRepository<DocumentPerm
     @Transactional
     @Query("delete from DocumentPermission p where p.documentId = :documentId and p.userId = :userId")
     int deleteByDocumentIdAndUserId(@Param("documentId") UUID documentId, @Param("userId") UUID userId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from DocumentPermission p where p.userId = :userId")
+    void deleteByUserId(@Param("userId") UUID userId);
 }

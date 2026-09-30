@@ -19,7 +19,7 @@ A enterprise-grade, high-performance Document Management and Organization System
 
 ## Project Overview
 
-ZenStore Backend handles secure multi-tenant document storage, hierarchical folder navigation, role-based sharing, document versioning, and asynchronous AI-powered categorization & keyword extraction. Files are securely uploaded to Cloudinary, metadata is stored in PostgreSQL, and document access is controlled strictly via JWT and granular permission levels.
+ZenStore Backend handles secure multi-tenant document storage, hierarchical folder navigation, role-based sharing, document versioning, asynchronous AI-powered categorization & keyword extraction, in-app notifications, and admin-level platform storage oversight. Files are securely uploaded to Cloudinary, metadata is stored in PostgreSQL, and document access is controlled strictly via JWT and granular permission levels.
 
 ---
 
@@ -52,11 +52,24 @@ ZenStore Backend handles secure multi-tenant document storage, hierarchical fold
 6. **Asynchronous AI Categorization & Keyword Extraction**
    - Non-blocking background worker pool for AI processing.
    - Automatic execution on file upload or content replacement.
-   - Categorization, score-based keyword extraction (up to 20 keywords per document), status lifecycle (`PROCESSING` $\rightarrow$ `READY` / `FAILED`), and automatic retry on startup for interrupted jobs.
+   - Categorization, score-based keyword extraction (up to 20 keywords per document), status lifecycle (`PROCESSING` → `READY` / `FAILED`), and automatic retry on startup for interrupted jobs.
 
 7. **Search & Analytics**
    - Multi-criteria filtering by name, keywords, category, folder context, and scope (`ALL`, `OWNED`, `SHARED`).
    - Category statistics endpoint providing document counts grouped by category across accessible documents.
+
+8. **In-App Notification System**
+   - Server-side notification persistence in the `notifications` table.
+   - Notifications generated for events such as document shares and AI processing completion.
+   - Per-user read/unread tracking with mark-as-read and mark-all-read support.
+
+9. **Admin Platform Storage Dashboard**
+   - ADMIN-only endpoint reporting platform-wide Cloudinary storage pool statistics.
+   - Includes total platform usage, per-user breakdowns, file counts, and average file sizes.
+
+10. **User Account & Storage Management**
+    - User storage stats endpoint (`GET /api/users/me/storage`) returning used bytes and usage percentage.
+    - Full account self-deletion (`DELETE /api/users/me`) cascading across documents, folders, Cloudinary assets, and tokens.
 
 ---
 
@@ -74,7 +87,7 @@ ZenStore Backend handles secure multi-tenant document storage, hierarchical fold
 
 ## Database Schema Details
 
-The database comprises 7 key entity tables managed via PostgreSQL:
+The database comprises 8 key entity tables managed via PostgreSQL:
 
 ```
                       +-------------------+
@@ -84,44 +97,46 @@ The database comprises 7 key entity tables managed via PostgreSQL:
                       | name              |
                       | email (UNIQUE)    |
                       | password_hash     |
+                      | role              |
                       | created_at        |
                       | updated_at        |
                       +---------+---------+
                                 |
-        +-----------------------+-----------------------+
-        |                       |                       |
-        v                       v                       v
-+---------------+       +---------------+       +---------------+
-| refresh_tokens|       |    folders    |       |   documents   |
-+---------------+       +---------------+       +---------------+
-| id (PK)       |       | id (PK)       |       | id (PK)       |
-| user_id (FK)  |       | owner_id (FK) |       | owner_id (FK) |
-| token_hash    |       | parent_id(FK) |       | folder_id(FK) |
-| expires_at    |       | name          |       | name          |
-| revoked       |       | created_at    |       | mime_type     |
-| created_at    |       | updated_at    |       | size_bytes    |
-+---------------+       +---------------+       | cloud_pub_id  |
-                                                | resource_type |
-                                                | category      |
-                                                | status        |
-                                                | created_at    |
-                                                | updated_at    |
-                                                +-------+-------+
-                                                        |
-        +-----------------------------------------------+-----------------------------------------------+
-        |                                               |                                               |
-        v                                               v                                               v
-+-----------------------+               +-----------------------+               +-----------------------+
-|   document_keywords   |               |  document_permissions |               |   document_versions   |
-+-----------------------+               +-----------------------+               +-----------------------+
-| id (PK)               |               | id (PK)               |               | id (PK)               |
-| document_id (FK)      |               | document_id (FK)      |               | document_id (FK)      |
-| keyword               |               | user_id (FK)          |               | version_number        |
-| score                 |               | role (VIEWER/EDITOR)  |               | cloud_pub_id          |
-+-----------------------+               | created_at            |               | resource_type         |
-                                        +-----------------------+               | mime_type, size_bytes |
-                                                                                | created_at            |
-                                                                                +-----------------------+
+        +-----------------------+-----------------------------+
+        |                       |                             |
+        v                       v                             v
++---------------+       +---------------+           +---------------+
+| refresh_tokens|       |    folders    |           |   documents   |
++---------------+       +---------------+           +---------------+
+| id (PK)       |       | id (PK)       |           | id (PK)       |
+| user_id (FK)  |       | owner_id (FK) |           | owner_id (FK) |
+| token_hash    |       | parent_id(FK) |           | folder_id(FK) |
+| expires_at    |       | name          |           | name          |
+| revoked       |       | created_at    |           | mime_type     |
+| created_at    |       | updated_at    |           | size_bytes    |
++---------------+       +---------------+           | cloud_pub_id  |
+                                                    | resource_type |
++---------------+                                   | category      |
+| notifications |                                   | status        |
++---------------+                                   | created_at    |
+| id (PK)       |                                   | updated_at    |
+| user_id (FK)  |                                   +-------+-------+
+| type          |                                           |
+| title         |         +---------------------------+-----+-----+
+| message       |         |                           |           |
+| document_id   |         v                           v           v
+| read          | +-----------------+  +-------------------+  +------------------+
+| created_at    | |document_keywords|  |document_permissions|  |document_versions |
++---------------+ +-----------------+  +-------------------+  +------------------+
+                  | id (PK)         |  | id (PK)           |  | id (PK)          |
+                  | document_id(FK) |  | document_id (FK)  |  | document_id (FK) |
+                  | keyword         |  | user_id (FK)      |  | version_number   |
+                  | score           |  | role              |  | cloud_pub_id     |
+                  +-----------------+  | created_at        |  | resource_type    |
+                                       +-------------------+  | mime_type        |
+                                                              | size_bytes       |
+                                                              | created_at       |
+                                                              +------------------+
 ```
 
 ### Table Specifications
@@ -131,11 +146,12 @@ The database comprises 7 key entity tables managed via PostgreSQL:
    - `name` (VARCHAR, Not Null)
    - `email` (VARCHAR, Unique, Not Null)
    - `password_hash` (VARCHAR, Not Null)
+   - `role` (ENUM: `USER`, `ADMIN`)
    - `created_at`, `updated_at` (TIMESTAMP)
 
 2. **`refresh_tokens`**: Active/revoked refresh token hashes for session security.
    - `id` (UUID, Primary Key)
-   - `user_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `user_id` (UUID, Foreign Key → `users.id`)
    - `token_hash` (VARCHAR, Not Null)
    - `expires_at` (TIMESTAMP, Not Null)
    - `revoked` (BOOLEAN, Default `false`)
@@ -143,15 +159,15 @@ The database comprises 7 key entity tables managed via PostgreSQL:
 
 3. **`folders`**: Directory hierarchy per user.
    - `id` (UUID, Primary Key)
-   - `owner_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
-   - `parent_id` (UUID, Self-referential Foreign Key $\rightarrow$ `folders.id`, Nullable)
+   - `owner_id` (UUID, Foreign Key → `users.id`)
+   - `parent_id` (UUID, Self-referential Foreign Key → `folders.id`, Nullable)
    - `name` (VARCHAR, Not Null)
    - `created_at`, `updated_at` (TIMESTAMP)
 
 4. **`documents`**: Document metadata and Cloudinary storage identifiers.
    - `id` (UUID, Primary Key)
-   - `owner_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
-   - `folder_id` (UUID, Foreign Key $\rightarrow$ `folders.id`, Nullable)
+   - `owner_id` (UUID, Foreign Key → `users.id`)
+   - `folder_id` (UUID, Foreign Key → `folders.id`, Nullable)
    - `name` (VARCHAR, Not Null)
    - `mime_type` (VARCHAR, Not Null)
    - `size_bytes` (BIGINT, Not Null)
@@ -163,25 +179,35 @@ The database comprises 7 key entity tables managed via PostgreSQL:
 
 5. **`document_keywords`**: Extracted tags and confidence scores.
    - `id` (BIGSERIAL, Primary Key)
-   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
+   - `document_id` (UUID, Foreign Key → `documents.id`)
    - `keyword` (VARCHAR, Not Null)
    - `score` (DOUBLE PRECISION, Not Null)
 
 6. **`document_permissions`**: Explicit shares between users and documents.
    - `id` (UUID, Primary Key)
-   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
-   - `user_id` (UUID, Foreign Key $\rightarrow$ `users.id`)
+   - `document_id` (UUID, Foreign Key → `documents.id`)
+   - `user_id` (UUID, Foreign Key → `users.id`)
    - `role` (ENUM: `VIEWER`, `EDITOR`)
    - `created_at` (TIMESTAMP)
 
 7. **`document_versions`**: Immutable historical file versions.
    - `id` (UUID, Primary Key)
-   - `document_id` (UUID, Foreign Key $\rightarrow$ `documents.id`)
+   - `document_id` (UUID, Foreign Key → `documents.id`)
    - `version_number` (INT, Not Null)
    - `cloudinary_public_id` (VARCHAR, Not Null)
    - `resource_type` (VARCHAR, Not Null)
    - `mime_type` (VARCHAR, Not Null)
    - `size_bytes` (BIGINT, Not Null)
+   - `created_at` (TIMESTAMP)
+
+8. **`notifications`**: In-app user notifications.
+   - `id` (UUID, Primary Key)
+   - `user_id` (UUID, Foreign Key → `users.id`)
+   - `type` (VARCHAR, e.g. `DOCUMENT_SHARED`, `AI_COMPLETE`)
+   - `title` (VARCHAR, Not Null)
+   - `message` (VARCHAR, Not Null)
+   - `document_id` (UUID, Nullable, reference to related document)
+   - `read` (BOOLEAN, Default `false`)
    - `created_at` (TIMESTAMP)
 
 ---
@@ -270,11 +296,13 @@ All endpoints except `/api/auth/**` require an `Authorization: Bearer <accessTok
 | `POST` | `/api/auth/refresh` | Rotate access & refresh tokens | Uses `refresh_token` HTTP cookie | `200 OK` + New Access Token + New Cookie |
 | `POST` | `/api/auth/logout` | Invalidate current refresh token | Uses `refresh_token` HTTP cookie | `204 No Content` + Clears Cookie |
 
-### 2. User Profile (`/api/users`)
+### 2. User Profile & Account (`/api/users`)
 
 | Method | Endpoint | Description | Headers | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/users/me` | Fetch authenticated user details | `Bearer <token>` | `200 OK` (`id`, `name`, `email`) |
+| `GET` | `/api/users/me` | Fetch authenticated user details | `Bearer <token>` | `200 OK` (`id`, `name`, `email`, `role`) |
+| `GET` | `/api/users/me/storage` | Fetch user's storage usage stats | `Bearer <token>` | `200 OK` (`usedBytes`, `usagePercentage`) |
+| `DELETE` | `/api/users/me` | Delete own account and all data | `Bearer <token>` | `204 No Content` |
 
 ### 3. Folder Management (`/api/folders`)
 
@@ -311,7 +339,7 @@ All endpoints except `/api/auth/**` require an `Authorization: Bearer <accessTok
 | `GET` | `/api/documents/{id}/versions/{versionId}/content` | Stream/Download historical version | `?download=true` | `VIEWER`+ |
 | `POST` | `/api/documents/{id}/versions/{versionId}/restore` | Revert document to historical version | Path parameters `{id}`, `{versionId}` | `EDITOR`+ |
 
-### 6. Document Sharing (`/api/documents/{id}/shares` & `/api/documents/shared-with-me`)
+### 6. Document Sharing (`/api/documents`)
 
 | Method | Endpoint | Description | Body / Params | Required Role |
 | :--- | :--- | :--- | :--- | :--- |
@@ -320,6 +348,20 @@ All endpoints except `/api/auth/**` require an `Authorization: Bearer <accessTok
 | `POST` | `/api/documents/{id}/shares` | Grant access to another user | `{"email": "...", "role": "VIEWER"\|"EDITOR"}` | `OWNER` |
 | `PATCH` | `/api/documents/{id}/shares/{userId}` | Update shared user's role | `{"role": "VIEWER"\|"EDITOR"}` | `OWNER` |
 | `DELETE` | `/api/documents/{id}/shares/{userId}` | Revoke access or leave shared doc | Path parameters `{id}`, `{userId}` | `OWNER` (or caller's own `{userId}`) |
+
+### 7. Notifications (`/api/notifications`)
+
+| Method | Endpoint | Description | Query / Body | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/notifications` | List caller's notifications (paginated) | `?page=0&size=50` | `200 OK` (List of notifications) |
+| `PATCH` | `/api/notifications/{id}/read` | Mark a single notification as read | Path parameter `{id}` | `200 OK` (Updated notification) |
+| `POST` | `/api/notifications/read-all` | Mark all notifications as read | None | `200 OK` |
+
+### 8. Admin (`/api/admin`) — ADMIN role required
+
+| Method | Endpoint | Description | Headers | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/storage-stats` | Platform-wide Cloudinary storage pool stats | `Bearer <adminToken>` | `200 OK` (total usage, per-user breakdown, file count, averages) |
 
 ---
 

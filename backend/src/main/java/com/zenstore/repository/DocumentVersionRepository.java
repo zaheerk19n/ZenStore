@@ -20,6 +20,12 @@ public interface DocumentVersionRepository extends JpaRepository<DocumentVersion
     @Query("select coalesce(max(v.versionNo), 0) from DocumentVersion v where v.documentId = :documentId")
     int maxVersionNo(@Param("documentId") UUID documentId);
 
+    @Query("select coalesce(sum(v.sizeBytes), 0) from DocumentVersion v where v.archivedBy = :ownerId")
+    long sumSizeBytesByOwnerId(@Param("ownerId") UUID ownerId);
+
+    @Query("select coalesce(sum(v.sizeBytes), 0) from DocumentVersion v")
+    long sumTotalSizeBytes();
+
     @Transactional
     @Modifying
     @Query("delete from DocumentVersion v where v.documentId = :documentId")

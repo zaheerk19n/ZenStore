@@ -15,4 +15,9 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     );
 
     long countByUserIdAndReadFalse(UUID userId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Query("delete from Notification n where n.userId = :userId or n.actorUserId = :userId")
+    void deleteByUserIdOrActorUserId(@org.springframework.data.repository.query.Param("userId") UUID userId);
 }

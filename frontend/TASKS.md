@@ -9,16 +9,22 @@ This document outlines the current state of the ZenStore Frontend application an
 | Area | Status | Details |
 | :--- | :---: | :--- |
 | **Project Setup & Build Tooling** | ✅ Completed | Vite 8, React 19, TypeScript, Tailwind CSS v4 |
-| **Authentication & Session Security** | ✅ Completed | Redux Toolkit Auth Slice, JWT memory storage, Cookie refresh session restoration, Login/Register UI |
+| **Authentication & Session Security** | ✅ Completed | Redux Toolkit Auth Slice, JWT memory storage, Cookie refresh session restoration, Login/Register UI with password strength evaluation |
 | **API Infrastructure & Interceptors** | ✅ Completed | Axios client (`api.ts`), request header injection, automatic 401 interception & token refresh loop |
 | **Routing & Protection** | ✅ Completed | React Router DOM v7, `ProtectedRoute`, `AuthInitializer`, `NotFound` 404 page |
 | **UI Shell & Layout System** | ✅ Completed | Responsive `Navbar`, collapsible `Sidebar`, `MainLayout` container, Toast notifications system |
 | **Folder Management Engine** | ✅ Completed | Redux folder slice, `/api/folders` services, breadcrumbs, folder cards, Create, Rename, Move, Delete modals |
+| **Nested Folder Tree in Sidebar** | ✅ Completed | Recursive `SidebarFolderTree` component with on-demand subfolder loading, expand/collapse, auto-expand via breadcrumb path |
 | **Core Document Management** | ✅ Completed | Redux document slice, `/api/documents` API services, document listing, multi-part file uploads, streaming/download, Rename, Move, Delete modals |
 | **Document Search & Filtering** | ✅ Completed | Backend query endpoint (`/api/documents/search`), category aggregation (`/api/documents/categories`), and search UI integrated |
 | **Document Versioning UI** | ✅ Completed | Redux `documentVersions` slice, version history modal, file replacement (`PUT`), and snapshot restoration (`POST /restore`) |
-| **Document Sharing & Collaboration UI** | ❌ Pending | Share management modal, email role assignment (`VIEWER`/`EDITOR`), & "Shared With Me" tab API pending |
-| **File Previewer & AI Inspector**| ❌ Pending | Modal inline previewer (PDF, image, text, video) & score-based AI keyword inspector drawer pending |
+| **Document Sharing & Collaboration UI** | ✅ Completed | `ShareDocumentModal`, `ManageCollaboratorsModal`, Redux `documentSharing` slice, Shared With Me section wired to API |
+| **File Previewer Modal** | ✅ Completed | `DocumentPreviewModal.tsx` with inline PDF, image, text, video viewers and download fallback |
+| **AI Metadata & Keyword Inspector** | ✅ Completed | `AIMetadataInspector.tsx` slide-over drawer showing category, keywords with confidence scores, AI reprocess trigger |
+| **User Profile Page** | ✅ Completed | `/profile` page with user info, role badge, storage usage bar, and account deletion |
+| **Admin Dashboard** | ✅ Completed | `/admin` page (ADMIN-only) showing platform-wide storage pool stats |
+| **Notifications System** | ✅ Completed | Redux `notifications` slice, `notificationApi.ts`, notification badge in Navbar, mark-as-read and mark-all-read |
+| **UX Polish & Skeleton Loaders** | 🔄 In Progress | Some loaders present; full skeleton coverage, error boundaries, and mobile responsiveness pending |
 
 ---
 
@@ -46,17 +52,17 @@ This document outlines the current state of the ZenStore Frontend application an
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 5: Sharing, Granular Access Control & Collaborative Workspace          | ❌ PENDING
+| PHASE 5: Sharing, Granular Access Control & Collaborative Workspace          | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 6: Interactive File Viewer & AI Metadata Inspector UI                  | ❌ PENDING
+| PHASE 6: Interactive File Viewer & AI Metadata Inspector UI                  | ✅ COMPLETED
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 7: User Profile, Settings, & UX Refinement                             | ❌ PENDING
+| PHASE 7: User Profile, Admin Dashboard, Notifications & UX Refinement        | 🔄 IN PROGRESS
 +-------------------------------------------------------------------------------+
 ```
 
@@ -99,6 +105,13 @@ This document outlines the current state of the ZenStore Frontend application an
   - Implemented folder context menu / modal actions for renaming (`PATCH /api/folders/{id}`).
   - Implemented folder relocation dialog (`POST /api/folders/{id}/move`).
   - Implemented deletion safety checks (`DELETE /api/folders/{id}`).
+
+- [x] **Task 2.5: Nested Folder Tree in Sidebar**
+  - Built recursive `SidebarFolderTree` component with indented nesting (border-l visual guides).
+  - On-demand subfolder loading via `GET /api/folders?parentId=...` with spinner feedback.
+  - Expand/collapse chevron toggles per folder row.
+  - Auto-expands ancestor folders when navigating via breadcrumb path.
+  - Auto-refreshes open sub-trees after Create, Rename, Move, Delete folder actions.
 
 ---
 
@@ -158,15 +171,20 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Enable document owners to manage permissions (`VIEWER` / `EDITOR`) by user email and shared user collaboration views.
 
-- [ ] **Task 5.1: Share Document Modal**
-  - Build Share Document dialog displaying current active share permissions (`GET /api/documents/{id}/shares`).
-  - Allow adding new user shares by email address with role pickers (`VIEWER` or `EDITOR`) via `POST /api/documents/{id}/shares`.
-  - Support modifying existing shared roles (`PATCH`) and revoking share access (`DELETE`).
+- [x] **Task 5.1: Share Document Modal**
+  - Built `ShareDocumentModal.tsx` displaying current active share permissions (`GET /api/documents/{id}/shares`).
+  - Allows adding new user shares by email address with role pickers (`VIEWER` or `EDITOR`) via `POST /api/documents/{id}/shares`.
 
-- [ ] **Task 5.2: Shared With Me Section**
-  - Connect `Sidebar.tsx` "Shared with Me" item to `GET /api/documents/shared-with-me`.
-  - Render shared file list with owner details and caller's permission badge (`VIEWER` vs `EDITOR`).
-  - Allow shared users to voluntarily leave shared documents (`DELETE /api/documents/{id}/shares/{myUserId}`).
+- [x] **Task 5.2: Manage Collaborators Modal**
+  - Built `ManageCollaboratorsModal.tsx` for modifying existing shared roles (`PATCH`) and revoking share access (`DELETE`).
+
+- [x] **Task 5.3: Redux Document Sharing Slice & API Services**
+  - Created `src/redux/features/documentSharing/documentSharingApi.ts` wrapping sharing endpoints.
+  - Created `src/redux/features/documentSharing/documentSharingSlice.ts` managing shares list, shared-with-me list, and loading state.
+
+- [x] **Task 5.4: Shared With Me Section**
+  - Connected `Sidebar.tsx` "Shared with Me" nav item to `GET /api/documents/shared-with-me` via Redux slice.
+  - Dashboard renders shared file list with owner info and caller's permission badge.
 
 ---
 
@@ -174,31 +192,45 @@ This document outlines the current state of the ZenStore Frontend application an
 
 > **Goal**: Deliver a high-end preview experience and deep visibility into AI-extracted keywords and confidence scores.
 
-- [ ] **Task 6.1: Document Previewer Modal**
-  - Build modal previewer supporting inline viewing for PDFs, images (PNG/JPG/WEBP), text files, and video files.
-  - Provide fallback download prompt for unsupported binary files.
+- [x] **Task 6.1: Document Previewer Modal**
+  - Built `DocumentPreviewModal.tsx` supporting inline viewing for PDFs (iframe), images (PNG/JPG/WEBP), text/code files, and videos.
+  - Provides fallback download prompt for unsupported binary files.
 
-- [ ] **Task 6.2: AI Metadata & Keyword Inspector Sidebar**
-  - Build slide-over drawer to view document metadata: Cloudinary resource info, exact mime type, size, upload date, assigned category.
-  - Display AI-extracted keyword tags alongside confidence percentage scores (`e.g., balance sheet: 95%`).
-  - Add manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
+- [x] **Task 6.2: AI Metadata & Keyword Inspector Drawer**
+  - Built `AIMetadataInspector.tsx` slide-over drawer showing document metadata: Cloudinary resource info, mime type, size, upload date, and assigned category.
+  - Displays AI-extracted keyword tags with confidence percentage scores (`e.g. balance sheet: 95%`).
+  - Includes manual AI re-process trigger (`POST /api/documents/{id}/reprocess`).
 
 ---
 
-### Phase 7: User Profile, Settings, & UX Refinement
+### Phase 7: User Profile, Admin Dashboard, Notifications & UX Refinement
 
-> **Goal**: Complete secondary user views, polish design aesthetics, improve error handling, and audit performance.
+> **Goal**: Complete secondary user views, admin controls, real-time notifications, design polish, error handling, and production readiness.
 
-- [ ] **Task 7.1: User Profile & Storage Overview Page**
-  - Build `/profile` or `/settings` page displaying logged-in user profile, role badge (`USER` / `ADMIN`), and storage usage bar based on Cloudinary stats.
+- [x] **Task 7.1: User Profile & Storage Overview Page**
+  - Built `/profile` page (`Profile.tsx`) displaying logged-in user info, role badge (`USER` / `ADMIN`), and storage usage bar calling `GET /api/users/me/storage`.
+  - Includes account deletion flow (`DELETE /api/users/me`) with confirmation modal and full state teardown.
 
-- [ ] **Task 7.2: Global Notifications System**
-  - Build real-time notification drawer in `Navbar.tsx` for AI analysis completion and document share invites.
+- [x] **Task 7.2: Admin Platform Storage Dashboard**
+  - Built `/admin` page (`AdminDashboard.tsx`) accessible to `ADMIN` role only.
+  - Displays platform-wide Cloudinary storage pool stats (`GET /api/admin/storage-stats`): total usage, per-user breakdown, file count, average file size.
+  - Sidebar shows "Admin Platform Pool" entry for admin users.
 
-- [ ] **Task 7.3: UX Polish, Skeleton Loaders & Error Boundaries**
-  - Add skeleton loaders for document grids and sidebars during API fetch states.
-  - Implement React Error Boundaries to prevent unexpected UI crashes.
-  - Conduct full responsive layout test on mobile, tablet, and desktop viewports.
+- [x] **Task 7.3: Notifications System**
+  - Created `src/redux/features/notifications/` slice, selectors, API calls wrapping `/api/notifications`.
+  - Navbar displays unread notification count badge and notification dropdown.
+  - Supports `PATCH /api/notifications/{id}/read` and `POST /api/notifications/read-all`.
+
+- [ ] **Task 7.4: Skeleton Loaders & Loading States**
+  - Add skeleton loaders for document grid cards and folder list during API fetch states.
+  - Ensure all async operations have consistent loading spinners or placeholders.
+
+- [ ] **Task 7.5: React Error Boundaries**
+  - Implement React Error Boundaries around Dashboard, Sidebar, and modal sections to prevent unexpected full-page crashes.
+
+- [ ] **Task 7.6: Full Responsive Layout Audit**
+  - Conduct full responsive layout testing on mobile (375px), tablet (768px), and desktop (1280px+) viewports.
+  - Fix sidebar overlap on mobile, collapse navbar to hamburger menu on small screens.
 
 ---
 
@@ -210,7 +242,6 @@ This document outlines the current state of the ZenStore Frontend application an
 | **Phase 2: Folder Management** | Phase 1 | Folder-based file organization in Phase 3 | ✅ Completed |
 | **Phase 3: Document Management** | Phase 1, Phase 2 | Versioning (Phase 4), Sharing (Phase 5), Viewer (Phase 6) | ✅ Completed |
 | **Phase 4: Document Versioning** | Phase 3 | Version rollback capabilities | ✅ Completed |
-| **Phase 5: Document Sharing** | Phase 3 | Multi-user collaboration & shared view | ❌ Pending |
-| **Phase 6: File Preview & AI Inspection** | Phase 3 | High-fidelity file viewing | ❌ Pending |
-| **Phase 7: Profile & UX Polish** | Phases 1–6 | Production readiness | ❌ Pending |
-
+| **Phase 5: Document Sharing** | Phase 3 | Multi-user collaboration & shared view | ✅ Completed |
+| **Phase 6: File Preview & AI Inspection** | Phase 3 | High-fidelity file viewing | ✅ Completed |
+| **Phase 7: Profile, Admin & UX Polish** | Phases 1–6 | Production readiness | 🔄 In Progress |

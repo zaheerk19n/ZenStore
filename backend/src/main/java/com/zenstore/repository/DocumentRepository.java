@@ -32,6 +32,16 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             DocumentStatus status
     );
 
+    List<Document> findByOwnerId(UUID ownerId);
+
+    long countByOwnerId(UUID ownerId);
+
+    @Query("select coalesce(sum(d.sizeBytes), 0) from Document d where d.ownerId = :ownerId")
+    long sumSizeBytesByOwnerId(@Param("ownerId") UUID ownerId);
+
+    @Query("select coalesce(sum(d.sizeBytes), 0) from Document d")
+    long sumTotalSizeBytes();
+
     boolean existsByFolderId(UUID folderId);
 
     /**
