@@ -12,14 +12,13 @@ import {
   Menu,
   X,
   Shield,
-  FolderPlus,
 } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { logout } from "../../redux/features/auth/authSlice";
 import { selectUser } from "../../redux/features/auth/authSelectors";
 import {
-  selectUnreadNotifications,
+  selectNotifications,
   selectUnreadNotificationCount,
 } from "../../redux/features/notifications/notificationSelectors";
 
@@ -30,32 +29,21 @@ import {
 
 import type { DocumentSearchScope } from "../../redux/features/documents/documentTypes";
 
-interface UserProfile {
-  name: string;
-  email: string;
-  role: "USER" | "ADMIN";
-  avatarUrl?: string;
-}
-
 interface NavbarProps {
-  user?: UserProfile;
   searchQuery?: string;
   searchScope?: DocumentSearchScope;
   onSearch?: (query: string) => void;
   onSearchScopeChange?: (scope: DocumentSearchScope) => void;
   onUploadClick?: () => void;
-  onCreateFolderClick?: () => void;
   onLogout?: () => void;
 }
 
 export default function Navbar({
-  user: propUser,
   searchQuery: propSearchQuery = "",
   searchScope: propSearchScope = "ALL",
   onSearch,
   onSearchScopeChange,
   onUploadClick,
-  onCreateFolderClick,
   onLogout: propOnLogout,
 }: NavbarProps) {
   const navigate = useNavigate();
@@ -63,10 +51,10 @@ export default function Navbar({
 
   const reduxUser = useAppSelector(selectUser);
 
-  const user: UserProfile = propUser || {
-    name: reduxUser?.name || "Zaheer Khan Pathan",
-    email: reduxUser?.email || "zaheer@zenstore.com",
-    role: (reduxUser?.role as "USER" | "ADMIN") || "ADMIN",
+  const user = {
+    name: reduxUser?.name || "User",
+    email: reduxUser?.email || "",
+    role: reduxUser?.role || "USER",
   };
 
   const [searchQuery, setSearchQuery] = useState(propSearchQuery);
@@ -74,7 +62,7 @@ export default function Navbar({
     useState<DocumentSearchScope>(propSearchScope);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const notifications = useAppSelector(selectUnreadNotifications);
+  const notifications = useAppSelector(selectNotifications);
 
   const notificationsCount = useAppSelector(selectUnreadNotificationCount);
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -152,11 +140,6 @@ export default function Navbar({
   const handleUpload = () => {
     setIsMobileMenuOpen(false);
     onUploadClick?.();
-  };
-
-  const handleCreateFolder = () => {
-    setIsMobileMenuOpen(false);
-    onCreateFolderClick?.();
   };
 
   const handleNotificationClick = (id: string) => {
@@ -255,7 +238,18 @@ export default function Navbar({
           </div>
 
           {/* RIGHT ACTIONS */}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+
+            {/* UPLOAD */}
+            <button
+              type="button"
+              onClick={onUploadClick}
+              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 active:bg-teal-900"
+            >
+              <Upload className="h-4 w-4" />
+              <span className="hidden lg:inline">Upload</span>
+            </button>
+
             {/* AI STATUS */}
             <div className="hidden items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1.5 xl:flex">
               <span className="relative flex h-2 w-2">
@@ -269,26 +263,6 @@ export default function Navbar({
                 AI Active
               </span>
             </div>
-
-            {/* UPLOAD */}
-            <button
-              type="button"
-              onClick={onUploadClick}
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 active:bg-teal-900"
-            >
-              <Upload className="h-4 w-4" />
-              <span className="hidden lg:inline">Upload</span>
-            </button>
-
-            {/* CREATE FOLDER */}
-            <button
-              type="button"
-              onClick={onCreateFolderClick}
-              title="Create Folder"
-              className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 sm:flex"
-            >
-              <FolderPlus className="h-4 w-4" />
-            </button>
 
             {/* NOTIFICATIONS */}
             <div ref={notificationRef} className="relative">
@@ -355,7 +329,11 @@ export default function Navbar({
                           onClick={() =>
                             handleNotificationClick(notification.id)
                           }
-                          className="flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                          className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors ${
+                            notification.isRead
+                              ? "bg-white hover:bg-slate-50"
+                              : "bg-teal-50/40 hover:bg-teal-50"
+                          }`}
                         >
                           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
                             <Bell className="h-4 w-4 text-teal-700" />
@@ -394,17 +372,9 @@ export default function Navbar({
                 onClick={() => setIsProfileMenuOpen((previous) => !previous)}
                 className="flex h-10 cursor-pointer items-center gap-2 rounded-lg px-1.5 transition-colors hover:bg-slate-100"
               >
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="h-8 w-8 rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-[11px] font-bold text-white">
-                    {initials}
-                  </div>
-                )}
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-[11px] font-bold text-white">
+                  {initials}
+                </div>
 
                 <div className="hidden text-left lg:block">
                   <p className="max-w-[110px] truncate text-xs font-semibold text-slate-800">
@@ -428,17 +398,9 @@ export default function Navbar({
                 <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                   <div className="border-b border-slate-100 px-4 py-3">
                     <div className="flex items-center gap-3">
-                      {user.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt={user.name}
-                          className="h-9 w-9 rounded-lg object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 text-xs font-bold text-white">
-                          {initials}
-                        </div>
-                      )}
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-[11px] font-bold text-white">
+                        {initials}
+                      </div>
 
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-slate-900">
@@ -568,17 +530,7 @@ export default function Navbar({
 
             <button
               type="button"
-              onClick={handleCreateFolder}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              <FolderPlus className="h-4 w-4 text-slate-500" />
-              <span>Create New Folder</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
-                setIsNotificationsOpen(true);
                 setIsMobileMenuOpen(false);
               }}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
