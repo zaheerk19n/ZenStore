@@ -11,9 +11,18 @@ import {
   Folder,
   ArrowUpRight,
   Sparkles,
+  X,
+  Grid,
+  List,
+  Plus,
 } from "lucide-react";
 
 import { showToast } from "../redux/features/toast/toastSlice";
+import {
+  fetchUserStorageStats,
+  type UserStorageStats,
+} from "../services/userService";
+
 import ReplaceDocumentModal from "../components/documents/ReplaceDocumentModal";
 import DocumentVersionHistoryModal from "../components/documents/DocumentVersionHistoryModal";
 import ShareDocumentModal from "../components/documents/ShareDocumentModal";
@@ -29,8 +38,10 @@ import {
 } from "../redux/features/documentSharing/documentSharingSelectors";
 
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
+
 import RenameDocumentModal from "../components/documents/RenameDocumentModal";
 import MoveDocumentModal from "../components/documents/MoveDocumentModal";
+
 import {
   fetchFolderChildren,
   fetchFolderPath,
@@ -61,9 +72,11 @@ import {
 
 import FolderCard from "../components/folders/FolderCard";
 import FolderBreadcrumb from "../components/folders/FolderBreadcrumb";
+
 import RenameFolderModal from "../components/folders/RenameFolderModal";
 import MoveFolderModal from "../components/folders/MoveFolderModal";
 import DeleteFolderModal from "../components/folders/DeleteFolderModal";
+
 import DocumentActionMenu from "../components/documents/DocumentActionMenu";
 
 import type {
@@ -71,15 +84,14 @@ import type {
   DocumentSearchScope,
 } from "../redux/features/documents/documentTypes";
 
-interface DashboardProps {
-  viewMode?: "grid" | "list";
-}
-
 interface DashboardOutletContext {
   activeSection: string;
   searchQuery: string;
   searchScope: DocumentSearchScope;
   selectedTag: string | null;
+
+  onUploadClick: () => void;
+  onClearFilter: () => void;
 }
 
 const getDocumentIcon = (mimeType: string) => {
@@ -154,23 +166,23 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: 8 }).map((_, index) => (
         <div
           key={index}
-          className="rounded-xl border border-slate-200 bg-white p-4"
+          className="rounded-xl border border-slate-200 bg-white p-3"
         >
           <div className="flex items-start justify-between">
-            <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-9 w-9 animate-pulse rounded-xl bg-slate-100" />
 
             <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-100" />
           </div>
 
-          <div className="mt-4 h-3 w-3/4 animate-pulse rounded bg-slate-100" />
+          <div className="mt-3 h-3 w-3/4 animate-pulse rounded bg-slate-100" />
 
           <div className="mt-2 h-2 w-1/2 animate-pulse rounded bg-slate-100" />
 
-          <div className="mt-4 flex items-center justify-between">
+          <div className="mt-3 flex items-center justify-between">
             <div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" />
             <div className="h-2 w-20 animate-pulse rounded bg-slate-100" />
           </div>
@@ -180,11 +192,33 @@ const renderLoadingSkeletons = (viewMode: "grid" | "list") => {
   );
 };
 
-const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
+const Dashboard = () => {
   const dispatch = useAppDispatch();
 
-  const { activeSection, searchQuery, searchScope, selectedTag } =
-    useOutletContext<DashboardOutletContext>();
+  const {
+    activeSection,
+    searchQuery,
+    searchScope,
+    selectedTag,
+    onUploadClick,
+    onClearFilter,
+  } = useOutletContext<DashboardOutletContext>();
+
+  // -------------------------------------------------------------------------
+  // VIEW MODE
+  // -------------------------------------------------------------------------
+
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  // -------------------------------------------------------------------------
+  // STORAGE
+  // -------------------------------------------------------------------------
+
+  const [storageStats, setStorageStats] = useState<UserStorageStats | null>(
+    null,
+  );
+  // -------------------------------------------------------------------------
+  // DOCUMENT MODAL STATE
+  // -------------------------------------------------------------------------
 
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(
     null,
@@ -210,27 +244,9 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     useState(false);
 
   const [isMoveDocumentModalOpen, setIsMoveDocumentModalOpen] = useState(false);
-  const activeFolderId = useAppSelector(selectActiveFolderId);
-  const folders = useAppSelector(selectFolders);
-  const currentFolderChildren = useAppSelector(selectCurrentFolderChildren);
-  const childrenLoading = useAppSelector(selectFolderChildrenLoading);
-  const breadcrumb = useAppSelector(selectFolderBreadcrumb);
-
-  const documents = useAppSelector(selectDocuments);
-  const documentsLoading = useAppSelector(selectDocumentsLoading);
-  const documentSearch = useAppSelector(selectDocumentSearch);
-
-  const sharedDocuments = useAppSelector(selectSharedDocuments);
-  const sharedDocumentsLoading = useAppSelector(selectSharedDocumentsLoading);
-
-  const safeFolders = folders ?? [];
-  const safeFolderChildren = currentFolderChildren ?? [];
-  const safeBreadcrumb = breadcrumb ?? [];
-  const safeDocuments = documents ?? [];
-  const safeSharedDocuments = sharedDocuments ?? [];
 
   // -------------------------------------------------------------------------
-  // FOLDER ACTION MODALS
+  // FOLDER STATE
   // -------------------------------------------------------------------------
 
   const [selectedFolder, setSelectedFolder] = useState<{
@@ -239,8 +255,44 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   } | null>(null);
 
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+
   const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
+
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  // -------------------------------------------------------------------------
+  // REDUX DATA
+  // -------------------------------------------------------------------------
+
+  const activeFolderId = useAppSelector(selectActiveFolderId);
+
+  const folders = useAppSelector(selectFolders);
+
+  const currentFolderChildren = useAppSelector(selectCurrentFolderChildren);
+
+  const childrenLoading = useAppSelector(selectFolderChildrenLoading);
+
+  const breadcrumb = useAppSelector(selectFolderBreadcrumb);
+
+  const documents = useAppSelector(selectDocuments);
+
+  const documentsLoading = useAppSelector(selectDocumentsLoading);
+
+  const documentSearch = useAppSelector(selectDocumentSearch);
+
+  const sharedDocuments = useAppSelector(selectSharedDocuments);
+
+  const sharedDocumentsLoading = useAppSelector(selectSharedDocumentsLoading);
+
+  const safeFolders = folders ?? [];
+
+  const safeFolderChildren = currentFolderChildren ?? [];
+
+  const safeBreadcrumb = breadcrumb ?? [];
+
+  const safeDocuments = documents ?? [];
+
+  const safeSharedDocuments = sharedDocuments ?? [];
 
   // -------------------------------------------------------------------------
   // LOAD ACTIVE FOLDER CHILDREN
@@ -257,7 +309,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   }, [activeSection, activeFolderId, dispatch]);
 
   // -------------------------------------------------------------------------
-  // LOAD DOCUMENTS FOR CURRENT LOCATION
+  // LOAD DOCUMENTS
   // -------------------------------------------------------------------------
 
   useEffect(() => {
@@ -275,10 +327,9 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     const normalizedQuery = searchQuery.trim();
 
     const isSearching =
-      activeSection !== "shared" &&
-      (normalizedQuery.length > 0 ||
-        selectedTag !== null ||
-        searchScope !== "ALL");
+      normalizedQuery.length > 0 ||
+      selectedTag !== null ||
+      searchScope !== "ALL";
 
     if (isSearching) {
       dispatch(
@@ -305,6 +356,31 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   ]);
 
   // -------------------------------------------------------------------------
+  // LOAD STORAGE STATS
+  // -------------------------------------------------------------------------
+
+  useEffect(() => {
+    fetchUserStorageStats()
+      .then((data) => setStorageStats(data))
+      .catch((error) => {
+        console.error("Failed to load storage stats:", error);
+      });
+  }, []);
+
+  const storageUsedMB = storageStats
+    ? storageStats.usedBytes / (1024 * 1024)
+    : 0;
+
+  const storagePercentage = storageStats
+    ? Math.min(100, storageStats.usagePercentage)
+    : 0;
+
+  const formattedStorageUsed =
+    storageUsedMB < 1024
+      ? `${storageUsedMB.toFixed(1)} MB`
+      : `${(storageUsedMB / 1024).toFixed(2)} GB`;
+
+  // -------------------------------------------------------------------------
   // ACTIVE FOLDER
   // -------------------------------------------------------------------------
 
@@ -326,7 +402,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   };
 
   // -------------------------------------------------------------------------
-  // REFRESH FOLDER CONTENTS
+  // REFRESH CONTENT
   // -------------------------------------------------------------------------
 
   const refreshFolderContents = async () => {
@@ -351,10 +427,9 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     const normalizedQuery = searchQuery.trim();
 
     const isSearching =
-      activeSection !== "shared" &&
-      (normalizedQuery.length > 0 ||
-        selectedTag !== null ||
-        searchScope !== "ALL");
+      normalizedQuery.length > 0 ||
+      selectedTag !== null ||
+      searchScope !== "ALL";
 
     if (isSearching) {
       await dispatch(
@@ -433,7 +508,9 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
       link.download = document.name;
 
       window.document.body.appendChild(link);
+
       link.click();
+
       link.remove();
 
       URL.revokeObjectURL(url);
@@ -484,7 +561,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     setIsVersionHistoryModalOpen(true);
   };
 
-  const handleCloseVersionHistoryModal = () => {
+  const handleCloseVersionHistory = () => {
     setIsVersionHistoryModalOpen(false);
     setSelectedDocument(null);
   };
@@ -501,19 +578,21 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
   const handleManageAccess = (document: Document) => {
     setManageCollaboratorsDocument(document);
   };
+
   // -------------------------------------------------------------------------
   // DOCUMENT FILTERING
   // -------------------------------------------------------------------------
+
   const filteredDocuments =
     activeSection === "shared"
       ? safeSharedDocuments.map((item) => item.document)
       : safeDocuments;
 
   // -------------------------------------------------------------------------
-  // PAGE TITLE
+  // SECTION TITLES
   // -------------------------------------------------------------------------
 
-  const getSectionTitle = () => {
+  const getRecentSectionTitle = () => {
     if (selectedTag && activeSection !== "shared") {
       return `${selectedTag} Documents`;
     }
@@ -537,11 +616,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     return "Recent Documents";
   };
 
-  // -------------------------------------------------------------------------
-  // PAGE DESCRIPTION
-  // -------------------------------------------------------------------------
-
-  const getSectionDescription = () => {
+  const getRecentSectionDescription = () => {
     if (searchQuery && activeSection !== "shared") {
       return `Showing results for "${searchQuery}"`;
     }
@@ -567,7 +642,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     return (
       <div
         key={document.id}
-        className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-slate-50"
+        className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50"
       >
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
           <Icon className="h-5 w-5" />
@@ -623,11 +698,11 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     return (
       <div
         key={document.id}
-        className="group rounded-xl border border-slate-200 bg-white p-4 transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
+        className="group rounded-xl border border-slate-200 bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
       >
         <div className="flex items-start justify-between">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            <Icon className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+            <Icon className="h-4.5 w-4.5" />
           </div>
 
           <DocumentActionMenu
@@ -644,7 +719,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
           />
         </div>
 
-        <h4 className="mt-4 truncate text-sm font-semibold text-slate-800">
+        <h4 className="mt-3 truncate text-sm font-semibold text-slate-800">
           {document.name}
         </h4>
 
@@ -670,6 +745,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
     );
   };
 
+  // -------------------------------------------------------------------------
+  // CONTENT STATE
+  // -------------------------------------------------------------------------
+
   const contentLoading =
     activeSection === "shared"
       ? sharedDocumentsLoading
@@ -690,121 +769,149 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
 
   const hasSearchOrFilter = isSearching;
 
-  return (
-    <div className="space-y-6">
-      {/* WELCOME */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-teal-600" />
+  // -------------------------------------------------------------------------
+  // RENDER
+  // -------------------------------------------------------------------------
 
-              <span className="text-xs font-semibold uppercase tracking-wide text-teal-700">
-                Zen Store
-              </span>
+  return (
+    <div className="space-y-4">
+      {/* ================================================================ */}
+      {/* ZEN STORE HEADER + STATISTICS                                    */}
+      {/* ================================================================ */}
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+        {/* Welcome */}
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Sparkles className="h-4.5 w-4.5" />
             </div>
 
-            <h2 className="font-serif text-2xl font-bold text-slate-900">
-              Welcome back, Zaheer
-            </h2>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                  Zen Store
+                </span>
 
-            <p className="mt-1 max-w-xl text-sm text-slate-500">
-              Your personal knowledge repository is ready. Manage your
-              documents, folders, and files from one place.
-            </p>
+                <span className="text-slate-300">•</span>
+
+                <span className="hidden text-[10px] text-slate-400 sm:inline">
+                  Personal knowledge repository
+                </span>
+              </div>
+
+              <h2 className="mt-0.5 truncate font-serif text-xl font-bold text-slate-900">
+                Welcome back, Zaheer
+              </h2>
+            </div>
           </div>
 
-          <div className="hidden h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 sm:flex">
-            <FileText className="h-7 w-7" />
+          <div className="hidden shrink-0 items-center gap-2 text-xs text-slate-400 lg:flex">
+            Manage your files and documents
           </div>
         </div>
-      </section>
 
-      {/* STATISTICS */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* DOCUMENTS */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+        {/* Statistics */}
+        <div className="grid grid-cols-2 border-t border-slate-100 sm:grid-cols-4">
+          {/* Documents */}
+          <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3 sm:border-b-0 sm:border-r">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <FileText className="h-4 w-4" />
             </div>
 
-            <ArrowUpRight className="h-4 w-4 text-slate-300" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                Documents
+              </p>
+
+              <p className="text-lg font-bold text-slate-900">
+                {activeSection === "shared"
+                  ? safeSharedDocuments.length
+                  : safeDocuments.length}
+              </p>
+            </div>
           </div>
 
-          <p className="mt-4 text-xs font-medium text-slate-500">
-            Total Documents
-          </p>
-
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {activeSection === "shared"
-              ? safeSharedDocuments.length
-              : safeDocuments.length}
-          </p>
-        </div>
-
-        {/* FOLDERS */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          {/* Folders */}
+          <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3 sm:border-b-0 sm:border-r">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <Folder className="h-4 w-4" />
             </div>
 
-            <ArrowUpRight className="h-4 w-4 text-slate-300" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                Folders
+              </p>
+
+              <p className="text-lg font-bold text-slate-900">
+                {isFolderActive
+                  ? safeFolderChildren.length
+                  : safeFolders.length}
+              </p>
+            </div>
           </div>
 
-          <p className="mt-4 text-xs font-medium text-slate-500">Folders</p>
-
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {isFolderActive ? safeFolderChildren.length : safeFolders.length}
-          </p>
-        </div>
-
-        {/* RECENT */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          {/* Recently Added */}
+          <div className="flex items-center gap-3 border-slate-100 px-5 py-3 sm:border-r">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <Clock3 className="h-4 w-4" />
             </div>
 
-            <ArrowUpRight className="h-4 w-4 text-slate-300" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                Recently Added
+              </p>
+
+              <p className="text-lg font-bold text-slate-900">
+                {activeSection === "shared"
+                  ? safeSharedDocuments.length
+                  : safeDocuments.length}
+              </p>
+            </div>
           </div>
 
-          <p className="mt-4 text-xs font-medium text-slate-500">
-            Recently Added
-          </p>
-
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {activeSection === "shared"
-              ? safeSharedDocuments.length
-              : safeDocuments.length}
-          </p>
-        </div>
-
-        {/* STORAGE */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          {/* Storage */}
+          <div className="flex items-center gap-3 border-t border-slate-100 px-5 py-3 sm:border-t-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <HardDrive className="h-4 w-4" />
             </div>
 
-            <span className="text-[10px] font-semibold text-teal-700">24%</span>
-          </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                  Storage
+                </p>
 
-          <p className="mt-4 text-xs font-medium text-slate-500">
-            Storage Used
-          </p>
+                <span className="text-[10px] font-semibold text-teal-700">
+                  {storageStats ? `${storagePercentage.toFixed(0)}%` : "—"}
+                </span>
+              </div>
 
-          <p className="mt-1 text-2xl font-bold text-slate-900">2.4 GB</p>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-500"
+                    style={{
+                      width: `${Math.max(storagePercentage, storageStats ? 2 : 0)}%`,
+                    }}
+                  />
+                </div>
 
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full w-[24%] rounded-full bg-teal-600" />
+                <span className="shrink-0 text-[10px] font-medium text-slate-500">
+                  {storageStats ? formattedStorageUsed : "—"}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* DOCUMENTS / FOLDERS */}
+      {/* ================================================================ */}
+      {/* ALL FILES                                                        */}
+      {/* ================================================================ */}
+
       <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+        {/* ALL FILES HEADER */}
         <div className="border-b border-slate-100 px-5 py-4">
           {isFolderActive && activeSection !== "shared" && (
             <div className="mb-3">
@@ -812,27 +919,115 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
             </div>
           )}
 
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-serif text-lg font-bold text-slate-900">
-                {getSectionTitle()}
-              </h3>
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="font-serif text-lg font-bold uppercase text-slate-900">
+                  {activeSection === "shared"
+                    ? "Shared with Me"
+                    : selectedTag
+                      ? `${selectedTag} Documents`
+                      : isFolderActive && activeFolder
+                        ? activeFolder.name
+                        : "All Files"}
+                </h3>
 
-              <p className="mt-0.5 text-xs text-slate-500">
-                {getSectionDescription()}
+                {selectedTag && activeSection !== "shared" && (
+                  <button
+                    type="button"
+                    onClick={onClearFilter}
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 transition-colors hover:bg-slate-200"
+                  >
+                    <span>Clear Filter</span>
+
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              <p className="mt-0.5 truncate text-xs text-slate-500">
+                {searchQuery
+                  ? `Filtering results for "${searchQuery}"`
+                  : activeSection === "shared"
+                    ? "Documents that other users have shared with you"
+                    : isFolderActive && activeFolder
+                      ? `Documents inside ${activeFolder.name}`
+                      : "Manage, organize, and inspect your documents securely"}
               </p>
             </div>
 
-            <button
-              type="button"
-              className="text-xs font-semibold text-teal-700 transition-colors hover:text-teal-800"
-            >
-              View all
-            </button>
+            {/* ACTIONS */}
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Grid/List */}
+              <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    viewMode === "grid"
+                      ? "bg-white text-teal-700 shadow-2xs"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                  aria-label="Grid view"
+                >
+                  <Grid className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    viewMode === "list"
+                      ? "bg-white text-teal-700 shadow-2xs"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                  aria-label="List view"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Add New */}
+              <button
+                type="button"
+                onClick={onUploadClick}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
+              >
+                <Plus className="h-4 w-4" />
+
+                <span>Add New</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* CONTENT */}
+        {/* ============================================================ */}
+        {/* RECENT DOCUMENTS SUBHEADER                                    */}
+        {/* ============================================================ */}
+
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+          <div className="min-w-0">
+            <h4 className="font-serif text-base font-bold text-slate-900">
+              {getRecentSectionTitle()}
+            </h4>
+
+            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+              {getRecentSectionDescription()}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="shrink-0 text-xs font-semibold text-teal-700 transition-colors hover:text-teal-800"
+          >
+            View all
+          </button>
+        </div>
+
+        {/* ============================================================ */}
+        {/* CONTENT                                                       */}
+        {/* ============================================================ */}
+
         {contentLoading ? (
           renderLoadingSkeletons(viewMode)
         ) : !hasContent ? (
@@ -869,11 +1064,14 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
           </div>
         ) : (
           <>
-            {/* FOLDERS */}
+            {/* ======================================================== */}
+            {/* FOLDERS                                                   */}
+            {/* ======================================================== */}
+
             {activeSection !== "shared" &&
               !isSearching &&
               safeFolderChildren.length > 0 && (
-                <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {safeFolderChildren.map((folder) => (
                     <FolderCard
                       key={folder.id}
@@ -888,7 +1086,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
                 </div>
               )}
 
-            {/* DOCUMENTS */}
+            {/* ======================================================== */}
+            {/* DOCUMENTS                                                 */}
+            {/* ======================================================== */}
+
             {filteredDocuments.length > 0 && (
               <>
                 {activeSection !== "shared" &&
@@ -902,7 +1103,7 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
                     {filteredDocuments.map(renderDocumentListItem)}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {filteredDocuments.map(renderDocumentGridItem)}
                   </div>
                 )}
@@ -912,28 +1113,33 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         )}
       </section>
 
-      {/* AI INFORMATION */}
-      <section className="rounded-2xl border border-teal-100 bg-teal-50/50 p-5">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 shadow-2xs">
+      {/* ================================================================ */}
+      {/* AI INFORMATION — COMPACT                                        */}
+      {/* ================================================================ */}
+
+      <section className="rounded-2xl border border-teal-100 bg-teal-50/50 px-5 py-3.5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 shadow-2xs">
             <Sparkles className="h-4 w-4" />
           </div>
 
-          <div>
-            <h3 className="text-sm font-semibold text-slate-800">
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold text-slate-800">
               AI-powered organization
             </h3>
 
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
-              Uploaded documents can be processed automatically to extract
-              useful keywords, categories, and metadata, making your knowledge
-              repository easier to search and organize.
+            <p className="truncate text-[11px] text-slate-500">
+              Automatically extract keywords, categories, and metadata to make
+              your knowledge repository easier to search and organize.
             </p>
           </div>
         </div>
       </section>
 
-      {/* DOCUMENT PREVIEW MODAL */}
+      {/* ================================================================ */}
+      {/* DOCUMENT PREVIEW MODAL                                           */}
+      {/* ================================================================ */}
+
       {previewDocument && (
         <DocumentPreviewModal
           document={previewDocument}
@@ -941,7 +1147,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* AI METADATA INSPECTOR */}
+      {/* ================================================================ */}
+      {/* AI METADATA INSPECTOR                                            */}
+      {/* ================================================================ */}
+
       {aiMetadataDocument && (
         <AIMetadataInspector
           document={aiMetadataDocument}
@@ -950,7 +1159,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* MOVE DOCUMENT MODAL */}
+      {/* ================================================================ */}
+      {/* MOVE DOCUMENT MODAL                                              */}
+      {/* ================================================================ */}
+
       {selectedDocument && (
         <MoveDocumentModal
           isOpen={isMoveDocumentModalOpen}
@@ -962,7 +1174,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* RENAME DOCUMENT MODAL */}
+      {/* ================================================================ */}
+      {/* RENAME DOCUMENT MODAL                                            */}
+      {/* ================================================================ */}
+
       {selectedDocument && isRenameDocumentModalOpen && (
         <RenameDocumentModal
           isOpen={isRenameDocumentModalOpen}
@@ -973,7 +1188,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* REPLACE DOCUMENT MODAL */}
+      {/* ================================================================ */}
+      {/* REPLACE DOCUMENT MODAL                                           */}
+      {/* ================================================================ */}
+
       {selectedDocument && isReplaceModalOpen && (
         <ReplaceDocumentModal
           documentId={selectedDocument.id}
@@ -983,17 +1201,23 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* VERSION HISTORY MODAL */}
+      {/* ================================================================ */}
+      {/* VERSION HISTORY MODAL                                            */}
+      {/* ================================================================ */}
+
       {selectedDocument && isVersionHistoryModalOpen && (
         <DocumentVersionHistoryModal
           documentId={selectedDocument.id}
           documentName={selectedDocument.name}
-          onClose={handleCloseVersionHistoryModal}
+          onClose={handleCloseVersionHistory}
           onSuccess={refreshFolderContents}
         />
       )}
 
-      {/* SHARE DOCUMENT MODAL */}
+      {/* ================================================================ */}
+      {/* SHARE DOCUMENT MODAL                                             */}
+      {/* ================================================================ */}
+
       {shareDocument && (
         <ShareDocumentModal
           document={shareDocument}
@@ -1002,7 +1226,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* MANAGE COLLABORATORS MODAL */}
+      {/* ================================================================ */}
+      {/* MANAGE COLLABORATORS MODAL                                       */}
+      {/* ================================================================ */}
+
       {manageCollaboratorsDocument && (
         <ManageCollaboratorsModal
           document={manageCollaboratorsDocument}
@@ -1010,7 +1237,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* RENAME FOLDER MODAL */}
+      {/* ================================================================ */}
+      {/* RENAME FOLDER MODAL                                              */}
+      {/* ================================================================ */}
+
       {selectedFolder && (
         <RenameFolderModal
           isOpen={isRenameModalOpen}
@@ -1021,7 +1251,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* MOVE FOLDER MODAL */}
+      {/* ================================================================ */}
+      {/* MOVE FOLDER MODAL                                                */}
+      {/* ================================================================ */}
+
       {selectedFolder && (
         <MoveFolderModal
           isOpen={isMoveModalOpen}
@@ -1032,7 +1265,10 @@ const Dashboard = ({ viewMode = "grid" }: DashboardProps) => {
         />
       )}
 
-      {/* DELETE FOLDER MODAL */}
+      {/* ================================================================ */}
+      {/* DELETE FOLDER MODAL                                              */}
+      {/* ================================================================ */}
+
       {selectedFolder && (
         <DeleteFolderModal
           isOpen={isDeleteModalOpen}
