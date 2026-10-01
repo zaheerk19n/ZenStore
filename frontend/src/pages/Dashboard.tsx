@@ -1152,15 +1152,17 @@ const Dashboard = () => {
               </div>
 
               {/* Add New File */}
-              <button
-                type="button"
-                onClick={onUploadClick}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
-              >
-                <Plus className="h-4 w-4" />
+              {activeSection !== "shared" && activeSection !== "recent" && (
+                <button
+                  type="button"
+                  onClick={onUploadClick}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
+                >
+                  <Plus className="h-4 w-4" />
 
-                <span>Add New File</span>
-              </button>
+                  <span>Add New File</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
