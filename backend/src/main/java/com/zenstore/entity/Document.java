@@ -10,7 +10,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "documents", indexes = @Index(name = "idx_documents_owner", columnList = "owner_id"))
+@Table(
+        name = "documents",
+        indexes = {
+                @Index(name = "idx_documents_owner", columnList = "owner_id"),
+                @Index(name = "idx_documents_owner_deleted", columnList = "owner_id, deleted")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -41,7 +47,7 @@ public class Document {
     @Column(name = "cloudinary_public_id", nullable = false, length = 512)
     private String cloudinaryPublicId;
 
-    /** "image" or "raw", as reported by Cloudinary. Needed to fetch and delete the asset. */
+    /** "image" or "raw", as reported by Cloudinary. */
     @Column(name = "resource_type", nullable = false, length = 20)
     private String resourceType;
 
@@ -51,6 +57,26 @@ public class Document {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private DocumentStatus status = DocumentStatus.READY;
+
+    // -------------------------------------------------------------------------
+    // TRASH
+    // -------------------------------------------------------------------------
+
+    /** True when the document has been moved to Trash. */
+    @Column(nullable = false)
+    private boolean deleted = false;
+
+    /** Time at which the document was moved to Trash. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    /** User who moved the document to Trash. */
+    @Column(name = "deleted_by")
+    private UUID deletedBy;
+
+    // -------------------------------------------------------------------------
+    // TIMESTAMPS
+    // -------------------------------------------------------------------------
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

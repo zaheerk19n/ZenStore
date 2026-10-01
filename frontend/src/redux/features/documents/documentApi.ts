@@ -229,3 +229,42 @@ export const getRecentDocumentsApi = async (
 
   return response.data;
 };
+
+// -------------------------------------------------------------------------
+// TRASH
+// -------------------------------------------------------------------------
+
+export const getTrashDocumentsApi = async (
+  page = 0,
+  size = 20,
+): Promise<DocumentPageResponse> => {
+  const response = await api.get<DocumentPageResponse>(
+    "/api/documents/trash",
+    {
+      params: {
+        page,
+        size,
+      },
+    },
+  );
+
+  return response.data;
+};
+
+export const restoreDocumentApi = async (
+  documentId: string,
+): Promise<Document> => {
+  const response = await api.post<Document>(
+    `/api/documents/trash/${documentId}/restore`,
+  );
+
+  return response.data;
+};
+
+export const permanentlyDeleteDocumentApi = async (
+  documentId: string,
+): Promise<void> => {
+  await api.delete(
+    `/api/documents/trash/${documentId}`,
+  );
+};

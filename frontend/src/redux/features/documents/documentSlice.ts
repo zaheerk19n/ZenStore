@@ -5,10 +5,13 @@ import {
   getDocumentCategoriesApi,
   getDocumentsApi,
   getRecentDocumentsApi,
+  getTrashDocumentsApi,
   moveDocumentApi,
+  permanentlyDeleteDocumentApi,
   renameDocumentApi,
   reprocessDocumentApi,
   replaceDocumentContentApi,
+  restoreDocumentApi,
   searchDocumentsApi,
   uploadDocumentApi,
 } from "./documentApi";
@@ -32,6 +35,11 @@ const initialState: DocumentState = {
 
   recentDocuments: [],
   recentDocumentsLoading: false,
+
+  trashDocuments: [],
+  trashLoading: false,
+  restoring: false,
+  permanentlyDeleting: false,
 
   loading: false,
   uploading: false,
@@ -215,6 +223,75 @@ export const deleteDocument = createAsyncThunk<
 });
 
 // -------------------------------------------------------------------------
+// FETCH TRASH DOCUMENTS
+// -------------------------------------------------------------------------
+
+export const fetchTrashDocuments = createAsyncThunk<
+  Awaited<ReturnType<typeof getTrashDocumentsApi>>,
+  { page?: number; size?: number } | undefined,
+  { rejectValue: string }
+>(
+  "documents/fetchTrashDocuments",
+  async (params = {}, { rejectWithValue }) => {
+    try {
+      return await getTrashDocumentsApi(
+        params.page ?? 0,
+        params.size ?? 20,
+      );
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message ?? "Failed to load Trash.",
+      );
+    }
+  },
+);
+
+// -------------------------------------------------------------------------
+// RESTORE DOCUMENT FROM TRASH
+// -------------------------------------------------------------------------
+
+export const restoreDocument = createAsyncThunk<
+  Document,
+  string,
+  { rejectValue: string }
+>(
+  "documents/restoreDocument",
+  async (documentId, { rejectWithValue }) => {
+    try {
+      return await restoreDocumentApi(documentId);
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message ?? "Failed to restore document.",
+      );
+    }
+  },
+);
+
+// -------------------------------------------------------------------------
+// PERMANENTLY DELETE DOCUMENT
+// -------------------------------------------------------------------------
+
+export const permanentlyDeleteDocument = createAsyncThunk<
+  string,
+  string,
+  { rejectValue: string }
+>(
+  "documents/permanentlyDeleteDocument",
+  async (documentId, { rejectWithValue }) => {
+    try {
+      await permanentlyDeleteDocumentApi(documentId);
+
+      return documentId;
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message ??
+          "Failed to permanently delete document.",
+      );
+    }
+  },
+);
+
+// -------------------------------------------------------------------------
 // FETCH DOCUMENT CATEGORIES
 // -------------------------------------------------------------------------
 
@@ -309,6 +386,11 @@ const documentSlice = createSlice({
 
       state.recentDocuments = [];
       state.recentDocumentsLoading = false;
+
+      state.trashDocuments = [];
+      state.trashLoading = false;
+      state.restoring = false;
+      state.permanentlyDeleting = false;
 
       state.loading = false;
       state.uploading = false;
@@ -533,6 +615,74 @@ const documentSlice = createSlice({
       })
 
       // ============================================================
+      // FETCH TRASH DOCUMENTS
+      // ============================================================
+
+      .addCase(fetchTrashDocuments.pending, (state) => {
+        state.trashLoading = true;
+        state.error = null;
+      })
+
+      .addCase(fetchTrashDocuments.fulfilled, (state, action) => {
+        state.trashLoading = false;
+
+        state.trashDocuments = action.payload.content;
+      })
+
+      .addCase(fetchTrashDocuments.rejected, (state, action) => {
+        state.trashLoading = false;
+
+        state.error = action.payload ?? "Failed to load Trash.";
+      })
+
+      // ============================================================
+      // RESTORE DOCUMENT
+      // ============================================================
+
+      .addCase(restoreDocument.pending, (state) => {
+        state.restoring = true;
+        state.error = null;
+      })
+
+      .addCase(restoreDocument.fulfilled, (state, action) => {
+        state.restoring = false;
+
+        state.trashDocuments = state.trashDocuments.filter(
+          (document) => document.id !== action.payload.id,
+        );
+      })
+
+      .addCase(restoreDocument.rejected, (state, action) => {
+        state.restoring = false;
+
+        state.error = action.payload ?? "Failed to restore document.";
+      })
+
+      // ============================================================
+      // PERMANENTLY DELETE DOCUMENT
+      // ============================================================
+
+      .addCase(permanentlyDeleteDocument.pending, (state) => {
+        state.permanentlyDeleting = true;
+        state.error = null;
+      })
+
+      .addCase(permanentlyDeleteDocument.fulfilled, (state, action) => {
+        state.permanentlyDeleting = false;
+
+        state.trashDocuments = state.trashDocuments.filter(
+          (document) => document.id !== action.payload,
+        );
+      })
+
+      .addCase(permanentlyDeleteDocument.rejected, (state, action) => {
+        state.permanentlyDeleting = false;
+
+        state.error =
+          action.payload ?? "Failed to permanently delete document.";
+      })
+
+      // ============================================================
       // FETCH CATEGORIES
       // ============================================================
 
@@ -640,3 +790,4 @@ export const {
 // -------------------------------------------------------------------------
 
 export default documentSlice.reducer;
+

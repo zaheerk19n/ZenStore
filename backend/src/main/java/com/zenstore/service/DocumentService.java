@@ -68,9 +68,9 @@ public class DocumentService {
             double usedMb = totalUsed / (1024.0 * 1024.0);
             double incomingMb = incomingSizeBytes / (1024.0 * 1024.0);
             throw new com.zenstore.common.ApiException(
-                org.springframework.http.HttpStatus.BAD_REQUEST,
-                String.format("1 GB user storage quota exceeded. Current usage: %.2f MB, incoming file: %.2f MB.", usedMb, incomingMb)
-            );
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    String.format("1 GB user storage quota exceeded. Current usage: %.2f MB, incoming file: %.2f MB.",
+                            usedMb, incomingMb));
         }
     }
 
@@ -132,9 +132,9 @@ public class DocumentService {
         }
     }
 
-// -------------------------------------------------------------------------
-// LIST / SEARCH
-// -------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // LIST / SEARCH
+    // -------------------------------------------------------------------------
 
     public Page<DocumentResponse> search(
             UUID userId,
@@ -144,8 +144,7 @@ public class DocumentService {
             boolean root,
             UUID folderId,
             int page,
-            int size
-    ) {
+            int size) {
 
         if (page < 0) {
             throw new IllegalArgumentException("Page must be >= 0");
@@ -157,19 +156,16 @@ public class DocumentService {
 
         if (root && folderId != null) {
             throw new IllegalArgumentException(
-                    "folderId cannot be specified when root=true"
-            );
+                    "folderId cannot be specified when root=true");
         }
 
         Pageable pageable = PageRequest.of(
                 page,
                 size,
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+                Sort.by(Sort.Direction.DESC, "createdAt"));
 
         String search = q == null ? null : q.trim();
-        String normalizedCategory =
-                category == null ? null : category.trim().toLowerCase();
+        String normalizedCategory = category == null ? null : category.trim().toLowerCase();
 
         boolean includeOwned = switch (scope) {
             case OWNED, ALL -> true;
@@ -191,13 +187,11 @@ public class DocumentService {
             folderMode = 0;
         }
 
-        boolean filterCategory =
-                normalizedCategory != null
-                        && !normalizedCategory.isBlank();
+        boolean filterCategory = normalizedCategory != null
+                && !normalizedCategory.isBlank();
 
-        boolean filterText =
-                search != null
-                        && !search.isBlank();
+        boolean filterText = search != null
+                && !search.isBlank();
 
         String pattern = filterText
                 ? "%" + escapeLike(search.toLowerCase()) + "%"
@@ -213,17 +207,13 @@ public class DocumentService {
                 normalizedCategory,
                 filterText,
                 pattern,
-                pageable
-        );
+                pageable);
 
-        return documents.map(document ->
-                mapper.toResponse(
-                        document,
-                        document.getOwnerId().equals(userId)
-                                ? DocumentRole.OWNER
-                                : DocumentRole.VIEWER
-                )
-        );
+        return documents.map(document -> mapper.toResponse(
+                document,
+                document.getOwnerId().equals(userId)
+                        ? DocumentRole.OWNER
+                        : DocumentRole.VIEWER));
     }
 
     public List<CategoryCount> categories(UUID userId) {
@@ -231,33 +221,28 @@ public class DocumentService {
     }
 
     public Page<DocumentResponse> recent(
-        UUID userId,
-        int page,
-        int size
-) {
-    if (page < 0) {
-        throw new IllegalArgumentException("Page must be >= 0");
+            UUID userId,
+            int page,
+            int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("Page must be >= 0");
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("Size must be between 1 and 100");
+        }
+
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Document> documents = documentRepository.findByOwnerIdAndDeletedFalse(
+                userId,
+                pageable);
+
+        return documents.map(document -> mapper.toResponse(
+                document,
+                DocumentRole.OWNER));
     }
-
-    if (size < 1 || size > 100) {
-        throw new IllegalArgumentException("Size must be between 1 and 100");
-    }
-
-    Pageable pageable = PageRequest.of(page, size);
-
-    Page<Document> documents =
-            documentRepository.findByOwnerIdOrderByUpdatedAtDesc(
-                    userId,
-                    pageable
-            );
-
-    return documents.map(document ->
-            mapper.toResponse(
-                    document,
-                    DocumentRole.OWNER
-            )
-    );
-}
     // -------------------------------------------------------------------------
     // GET
     // -------------------------------------------------------------------------
@@ -421,7 +406,8 @@ public class DocumentService {
 
         accessService.requireAccess(documentId, userId, DocumentAction.EDIT);
 
-        return versionRepository.findByDocumentIdOrderByVersionNoDesc(documentId).stream().map(VersionResponse::from).toList();
+        return versionRepository.findByDocumentIdOrderByVersionNoDesc(documentId).stream().map(VersionResponse::from)
+                .toList();
     }
 
     // -------------------------------------------------------------------------
@@ -434,7 +420,8 @@ public class DocumentService {
 
         DocumentVersion version = requireVersion(documentId, versionId);
 
-        CloudinaryStorageService.OpenedAsset asset = cloudinary.open(version.getCloudinaryPublicId(), version.getResourceType());
+        CloudinaryStorageService.OpenedAsset asset = cloudinary.open(version.getCloudinaryPublicId(),
+                version.getResourceType());
 
         return new DownloadResult(document, asset);
     }
@@ -528,7 +515,8 @@ public class DocumentService {
 
         if (updated == 0) {
 
-            Document latest = documentRepository.findById(documentId).orElseThrow(() -> new IllegalStateException("Document not found"));
+            Document latest = documentRepository.findById(documentId)
+                    .orElseThrow(() -> new IllegalStateException("Document not found"));
 
             return mapper.toResponse(latest, access.role());
         }
@@ -541,26 +529,140 @@ public class DocumentService {
     }
 
     // -------------------------------------------------------------------------
-    // DELETE
+    // TRASH
     // -------------------------------------------------------------------------
 
+    /**
+     * Moves a document to Trash.
+     *
+     * The document and its Cloudinary assets are preserved.
+     * Nothing is permanently deleted here.
+     */
     public void delete(UUID documentId, UUID userId) {
 
-        var access = accessService.requireAccess(documentId, userId, DocumentAction.MANAGE);
+        Document document = documentRepository
+                .findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
 
-        Document document = access.document();
+        if (!document.getOwnerId().equals(userId)) {
+            throw new IllegalArgumentException("Document not found");
+        }
+
+        if (document.isDeleted()) {
+            return;
+        }
+
+        document.setDeleted(true);
+        document.setDeletedAt(java.time.Instant.now());
+        document.setDeletedBy(userId);
+
+        documentRepository.save(document);
+    }
+
+    /**
+     * Lists documents currently in the user's Trash.
+     */
+    public Page<DocumentResponse> trash(
+            UUID userId,
+            int page,
+            int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("Page must be >= 0");
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("Size must be between 1 and 100");
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size);
+
+        Page<Document> documents = documentRepository.findByOwnerIdAndDeletedTrueOrderByDeletedAtDesc(
+                userId,
+                pageable);
+
+        return documents.map(document -> mapper.toResponse(
+                document,
+                DocumentRole.OWNER));
+    }
+
+    /**
+     * Restores a document from Trash.
+     */
+    public DocumentResponse restoreFromTrash(
+            UUID documentId,
+            UUID userId) {
+
+        Document document = documentRepository
+                .findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+
+        // Only the owner can restore from Trash.
+        if (!document.getOwnerId().equals(userId)) {
+            throw new IllegalArgumentException("Document not found");
+        }
+
+        if (!document.isDeleted()) {
+            throw new IllegalArgumentException(
+                    "Document is not in Trash");
+        }
+
+        document.setDeleted(false);
+        document.setDeletedAt(null);
+        document.setDeletedBy(null);
+
+        Document saved = documentRepository.save(document);
+
+        return mapper.toResponse(
+                saved,
+                DocumentRole.OWNER);
+    }
+
+    /**
+     * Permanently deletes a document from Trash.
+     *
+     * This removes:
+     * - current Cloudinary asset
+     * - all historical version assets
+     * - permissions
+     * - keywords
+     * - versions
+     * - document record
+     */
+    public void permanentlyDelete(
+            UUID documentId,
+            UUID userId) {
+
+        Document document = documentRepository
+                .findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+
+        if (!document.getOwnerId().equals(userId)) {
+            throw new IllegalArgumentException("Document not found");
+        }
+
+        if (!document.isDeleted()) {
+            throw new IllegalArgumentException(
+                    "Document must be in Trash before permanent deletion");
+        }
 
         List<CloudinaryStorageService.StoredAsset> assets = new ArrayList<>();
 
-        /*
-         * Current asset.
-         */
-        assets.add(new CloudinaryStorageService.StoredAsset(document.getCloudinaryPublicId(), document.getResourceType()));
+        // Current asset
+        assets.add(
+                new CloudinaryStorageService.StoredAsset(
+                        document.getCloudinaryPublicId(),
+                        document.getResourceType()));
 
-        /*
-         * Version assets.
-         */
-        versionRepository.findByDocumentIdOrderByVersionNoDesc(documentId).forEach(version -> assets.add(new CloudinaryStorageService.StoredAsset(version.getCloudinaryPublicId(), version.getResourceType())));
+        // Historical versions
+        versionRepository
+                .findByDocumentIdOrderByVersionNoDesc(documentId)
+                .forEach(version -> assets.add(
+                        new CloudinaryStorageService.StoredAsset(
+                                version.getCloudinaryPublicId(),
+                                version.getResourceType())));
 
         transactionTemplate.executeWithoutResult(status -> {
 
@@ -572,18 +674,18 @@ public class DocumentService {
 
             documentRepository.delete(document);
 
-            /*
-             * External storage deletion happens
-             * only after successful commit.
-             */
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            TransactionSynchronizationManager
+                    .registerSynchronization(
+                            new TransactionSynchronization() {
 
-                @Override
-                public void afterCommit() {
+                                @Override
+                                public void afterCommit() {
 
-                    assets.forEach(asset -> cloudinary.deleteQuietly(asset.publicId(), asset.resourceType()));
-                }
-            });
+                                    assets.forEach(asset -> cloudinary.deleteQuietly(
+                                            asset.publicId(),
+                                            asset.resourceType()));
+                                }
+                            });
         });
     }
 
@@ -597,7 +699,8 @@ public class DocumentService {
 
         Document document = access.document();
 
-        CloudinaryStorageService.OpenedAsset asset = cloudinary.open(document.getCloudinaryPublicId(), document.getResourceType());
+        CloudinaryStorageService.OpenedAsset asset = cloudinary.open(document.getCloudinaryPublicId(),
+                document.getResourceType());
 
         return new DownloadResult(document, asset);
     }
@@ -645,12 +748,14 @@ public class DocumentService {
 
     private void requireOwnedFolder(UUID folderId, UUID userId) {
 
-        folderRepository.findByIdAndOwnerId(folderId, userId).orElseThrow(() -> new IllegalArgumentException("Folder not found"));
+        folderRepository.findByIdAndOwnerId(folderId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Folder not found"));
     }
 
     private DocumentVersion requireVersion(UUID documentId, UUID versionId) {
 
-        return versionRepository.findByIdAndDocumentId(versionId, documentId).orElseThrow(() -> new IllegalArgumentException("Version not found"));
+        return versionRepository.findByIdAndDocumentId(versionId, documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Version not found"));
     }
 
     private void requireFile(MultipartFile file) {

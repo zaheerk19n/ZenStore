@@ -61,8 +61,12 @@ import {
 } from "../redux/features/folders/folderSelectors";
 
 import {
+  deleteDocument,
   fetchDocuments,
   fetchRecentDocuments,
+  fetchTrashDocuments,
+  permanentlyDeleteDocument,
+  restoreDocument,
   searchDocuments,
 } from "../redux/features/documents/documentSlice";
 
@@ -74,6 +78,10 @@ import {
   selectDocumentSearch,
   selectRecentDocuments,
   selectRecentDocumentsLoading,
+  selectTrashDocuments,
+  selectTrashDocumentsLoading,
+  selectDocumentRestoring,
+  selectDocumentPermanentlyDeleting,
 } from "../redux/features/documents/documentSelectors";
 
 import FolderCard from "../components/folders/FolderCard";
@@ -308,6 +316,13 @@ const Dashboard = () => {
 
   const sharedDocumentsLoading = useAppSelector(selectSharedDocumentsLoading);
 
+  const trashDocuments = useAppSelector(selectTrashDocuments);
+  const trashLoading = useAppSelector(selectTrashDocumentsLoading);
+  const restoring = useAppSelector(selectDocumentRestoring);
+  const permanentlyDeleting = useAppSelector(selectDocumentPermanentlyDeleting);
+
+  const safeTrashDocuments = trashDocuments ?? [];
+
   const safeFolders = folders ?? [];
 
   const safeFolderChildren = currentFolderChildren ?? [];
@@ -318,6 +333,9 @@ const Dashboard = () => {
 
   const safeSharedDocuments = sharedDocuments ?? [];
 
+  useEffect(() => {
+    setIsFilesExpanded(false);
+  }, [activeSection]);
   // -------------------------------------------------------------------------
   // ACTIVE FOLDER CALCULATION
   // -------------------------------------------------------------------------
@@ -373,7 +391,11 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
 
   useEffect(() => {
-    if (activeSection === "shared") {
+    if (
+      activeSection === "shared" ||
+      activeSection === "recent" ||
+      activeSection === "trash"
+    ) {
       return;
     }
 
@@ -390,6 +412,16 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
 
   useEffect(() => {
+    if (activeSection === "trash") {
+      dispatch(
+        fetchTrashDocuments({
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
     if (activeSection === "shared") {
       dispatch(
         fetchSharedDocuments({
@@ -500,6 +532,16 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
 
   const refreshFolderContents = async () => {
+    if (activeSection === "trash") {
+      await dispatch(
+        fetchTrashDocuments({
+          page: 0,
+          size: 20,
+        }),
+      );
+
+      return;
+    }
     if (activeSection === "shared") {
       await dispatch(
         fetchSharedDocuments({
@@ -609,6 +651,35 @@ const Dashboard = () => {
     setAIMetadataDocument(document);
   };
 
+  const handleDeleteDocument = async (document: Document) => {
+    const confirmed = window.confirm(`Move "${document.name}" to Trash?`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await dispatch(deleteDocument(document.id)).unwrap();
+
+      dispatch(
+        showToast({
+          type: "success",
+          message: `"${document.name}" moved to Trash.`,
+        }),
+      );
+    } catch (error) {
+      dispatch(
+        showToast({
+          type: "error",
+          message:
+            typeof error === "string"
+              ? error
+              : "Failed to move the document to Trash.",
+        }),
+      );
+    }
+  };
+
   const handleDownloadDocument = async (document: Document) => {
     try {
       const blob = await getDocumentContentApi(document.id, true);
@@ -692,16 +763,72 @@ const Dashboard = () => {
     setManageCollaboratorsDocument(document);
   };
 
+  const handleRestoreDocument = async (document: Document) => {
+    try {
+      await dispatch(restoreDocument(document.id)).unwrap();
+
+      dispatch(
+        showToast({
+          type: "success",
+          message: `"${document.name}" restored successfully.`,
+        }),
+      );
+    } catch (error) {
+      dispatch(
+        showToast({
+          type: "error",
+          message:
+            typeof error === "string"
+              ? error
+              : "Failed to restore the document.",
+        }),
+      );
+    }
+  };
+
+  const handlePermanentlyDeleteDocument = async (document: Document) => {
+    const confirmed = window.confirm(
+      `Permanently delete "${document.name}"?\n\nThis action cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await dispatch(permanentlyDeleteDocument(document.id)).unwrap();
+
+      dispatch(
+        showToast({
+          type: "success",
+          message: `"${document.name}" permanently deleted.`,
+        }),
+      );
+    } catch (error) {
+      dispatch(
+        showToast({
+          type: "error",
+          message:
+            typeof error === "string"
+              ? error
+              : "Failed to permanently delete the document.",
+        }),
+      );
+    }
+  };
+
   // -------------------------------------------------------------------------
   // DOCUMENT FILTERING & PAGINATION (1 ROW = 4 ITEMS IN GRID)
   // -------------------------------------------------------------------------
 
   const filteredDocuments =
-    activeSection === "shared"
-      ? safeSharedDocuments.map((item) => item.document)
-      : activeSection === "recent"
-        ? recentDocuments
-        : safeDocuments;
+    activeSection === "trash"
+      ? safeTrashDocuments
+      : activeSection === "shared"
+        ? safeSharedDocuments.map((item) => item.document)
+        : activeSection === "recent"
+          ? recentDocuments
+          : safeDocuments;
 
   const ROW_LIMIT = 4;
 
@@ -768,7 +895,129 @@ const Dashboard = () => {
           onVersionHistory={handleVersionHistory}
           onShare={handleShareDocument}
           onManageAccess={handleManageAccess}
+          onDelete={handleDeleteDocument}
         />
+      </div>
+    );
+  };
+
+  const renderTrashDocumentListItem = (document: Document) => {
+    const Icon = getDocumentIcon(document.mimeType);
+
+    return (
+      <div
+        key={document.id}
+        className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-red-50/40"
+      >
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+          <Icon className="h-5 w-5" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-800">
+            {document.name}
+          </p>
+
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+            <span>{getFileType(document.mimeType)}</span>
+
+            <span>•</span>
+
+            <span>{formatFileSize(document.sizeBytes)}</span>
+
+            <span>•</span>
+
+            <span>
+              Deleted{" "}
+              {document.deletedAt
+                ? formatModifiedDate(document.deletedAt)
+                : "Unknown"}
+            </span>
+          </div>
+        </div>
+
+        {document.category && (
+          <span className="hidden rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-500 sm:inline-flex">
+            {document.category}
+          </span>
+        )}
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleRestoreDocument(document)}
+            disabled={restoring}
+            className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[10px] font-semibold text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Restore
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handlePermanentlyDeleteDocument(document)}
+            disabled={permanentlyDeleting}
+            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Delete Forever
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTrashDocumentGridItem = (document: Document) => {
+    const Icon = getDocumentIcon(document.mimeType);
+
+    return (
+      <div
+        key={document.id}
+        className="group flex flex-col justify-between rounded-xl border border-red-100 bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
+      >
+        <div>
+          <div className="flex items-start justify-between">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <Icon className="h-4.5 w-4.5" />
+            </div>
+
+            <span className="text-sm text-red-300">Trash</span>
+          </div>
+
+          <h4 className="mt-3 truncate text-sm font-semibold text-slate-800">
+            {document.name}
+          </h4>
+
+          <p className="mt-1 text-[10px] text-slate-400">
+            {getFileType(document.mimeType)} •{" "}
+            {formatFileSize(document.sizeBytes)}
+          </p>
+
+          <p className="mt-2 text-[10px] text-slate-400">
+            Deleted{" "}
+            {document.deletedAt
+              ? formatModifiedDate(document.deletedAt)
+              : "Unknown"}
+          </p>
+        </div>
+
+        <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2">
+          <button
+            type="button"
+            onClick={() => handleRestoreDocument(document)}
+            disabled={restoring}
+            className="flex-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1.5 text-[10px] font-semibold text-teal-700 transition-colors hover:bg-teal-100 disabled:opacity-50"
+          >
+            Restore
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handlePermanentlyDeleteDocument(document)}
+            disabled={permanentlyDeleting}
+            className="flex-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-[10px] font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-50"
+          >
+            Delete Forever
+          </button>
+        </div>
       </div>
     );
   };
@@ -803,6 +1052,7 @@ const Dashboard = () => {
               onVersionHistory={handleVersionHistory}
               onShare={handleShareDocument}
               onManageAccess={handleManageAccess}
+              onDelete={handleDeleteDocument}
             />
           </div>
 
@@ -843,14 +1093,17 @@ const Dashboard = () => {
   // -------------------------------------------------------------------------
 
   const contentLoading =
-    activeSection === "shared"
-      ? sharedDocumentsLoading
-      : activeSection === "recent"
-        ? recentDocumentsLoading
-        : childrenLoading || documentsLoading || documentSearch.searching;
+    activeSection === "trash"
+      ? trashLoading
+      : activeSection === "shared"
+        ? sharedDocumentsLoading
+        : activeSection === "recent"
+          ? recentDocumentsLoading
+          : childrenLoading || documentsLoading || documentSearch.searching;
 
   const isSearching =
     activeSection !== "shared" &&
+    activeSection !== "trash" &&
     (searchQuery.trim().length > 0 ||
       selectedTag !== null ||
       searchScope !== "ALL");
@@ -998,6 +1251,7 @@ const Dashboard = () => {
 
       {activeSection !== "shared" &&
         activeSection !== "recent" &&
+        activeSection !== "trash" &&
         !isSearching &&
         displayFolders.length > 0 && (
           <section className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
@@ -1063,15 +1317,17 @@ const Dashboard = () => {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="font-serif text-lg font-bold uppercase text-slate-900">
-                  {activeSection === "shared"
-                    ? "Shared with Me"
-                    : activeSection === "recent"
-                      ? "Recent Activity"
-                      : selectedTag
-                        ? `${selectedTag} Documents`
-                        : isFolderActive && activeFolder
-                          ? activeFolder.name
-                          : "All Files"}
+                  {activeSection === "trash"
+                    ? "Trash"
+                    : activeSection === "shared"
+                      ? "Shared with Me"
+                      : activeSection === "recent"
+                        ? "Recent Activity"
+                        : selectedTag
+                          ? `${selectedTag} Documents`
+                          : isFolderActive && activeFolder
+                            ? activeFolder.name
+                            : "All Files"}
                 </h3>
 
                 {selectedTag && activeSection !== "shared" && (
@@ -1088,15 +1344,17 @@ const Dashboard = () => {
               </div>
 
               <p className="mt-0.5 truncate text-xs text-slate-500">
-                {searchQuery
-                  ? `Filtering results for "${searchQuery}"`
-                  : activeSection === "shared"
-                    ? "Documents that other users have shared with you"
-                    : activeSection === "recent"
-                      ? "Your most recently updated documents"
-                      : isFolderActive && activeFolder
-                        ? `Documents inside ${activeFolder.name}`
-                        : "Manage, organize, and inspect your documents securely"}
+                {activeSection === "trash"
+                  ? "Documents moved to Trash. Restore them or permanently delete them."
+                  : searchQuery
+                    ? `Filtering results for "${searchQuery}"`
+                    : activeSection === "shared"
+                      ? "Documents that other users have shared with you"
+                      : activeSection === "recent"
+                        ? "Your most recently updated documents"
+                        : isFolderActive && activeFolder
+                          ? `Documents inside ${activeFolder.name}`
+                          : "Manage, organize, and inspect your documents securely"}
               </p>
             </div>
 
@@ -1152,17 +1410,19 @@ const Dashboard = () => {
               </div>
 
               {/* Add New File */}
-              {activeSection !== "shared" && activeSection !== "recent" && (
-                <button
-                  type="button"
-                  onClick={onUploadClick}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
-                >
-                  <Plus className="h-4 w-4" />
+              {activeSection !== "shared" &&
+                activeSection !== "recent" &&
+                activeSection !== "trash" && (
+                  <button
+                    type="button"
+                    onClick={onUploadClick}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800"
+                  >
+                    <Plus className="h-4 w-4" />
 
-                  <span>Add New File</span>
-                </button>
-              )}
+                    <span>Add New File</span>
+                  </button>
+                )}
             </div>
           </div>
         </div>
@@ -1182,31 +1442,39 @@ const Dashboard = () => {
 
               <h4 className="mt-3 text-sm font-semibold text-slate-800">
                 {hasSearchOrFilter
-                  ? "No matching documents"
-                  : activeSection === "shared"
-                    ? "No shared documents"
-                    : activeSection === "recent"
-                      ? "No recent documents"
-                      : "No documents here"}
+                  ? "No documents match your current search or category filter."
+                  : activeSection === "trash"
+                    ? "Trash is empty"
+                    : activeSection === "shared"
+                      ? "No shared documents"
+                      : activeSection === "recent"
+                        ? "No recent documents"
+                        : "No documents here"}
               </h4>
 
               <p className="mt-1 text-xs text-slate-500">
                 {hasSearchOrFilter
                   ? "No documents match your current search or category filter."
-                  : activeSection === "shared"
-                    ? "Documents shared with you will appear here."
-                    : activeSection === "recent"
-                      ? "Your recently updated documents will appear here."
-                      : "Upload a document to get started."}
+                  : activeSection === "trash"
+                    ? "Documents you delete will appear here."
+                    : activeSection === "shared"
+                      ? "Documents shared with you will appear here."
+                      : activeSection === "recent"
+                        ? "Your recently updated documents will appear here."
+                        : "Upload a document to get started."}
               </p>
             </div>
           ) : viewMode === "list" ? (
             <div className="divide-y divide-slate-100">
-              {displayedDocuments.map(renderDocumentListItem)}
+              {activeSection === "trash"
+                ? displayedDocuments.map(renderTrashDocumentListItem)
+                : displayedDocuments.map(renderDocumentListItem)}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {displayedDocuments.map(renderDocumentGridItem)}
+              {activeSection === "trash"
+                ? displayedDocuments.map(renderTrashDocumentGridItem)
+                : displayedDocuments.map(renderDocumentGridItem)}
             </div>
           )}
         </div>

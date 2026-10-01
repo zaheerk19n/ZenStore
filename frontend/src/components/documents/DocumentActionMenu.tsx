@@ -506,7 +506,7 @@ const DocumentActionMenu = ({
                   "
                 >
                   <Trash2 className="h-4 w-4" />
-                  <span>Delete</span>
+                  <span>Move to Trash</span>
                 </button>
               )}
             </>

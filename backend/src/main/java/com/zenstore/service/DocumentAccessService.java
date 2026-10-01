@@ -30,7 +30,7 @@ public class DocumentAccessService {
     private final DocumentPermissionRepository permissionRepository;
 
     public DocumentAccessService(DocumentRepository documentRepository,
-                                 DocumentPermissionRepository permissionRepository) {
+            DocumentPermissionRepository permissionRepository) {
         this.documentRepository = documentRepository;
         this.permissionRepository = permissionRepository;
     }
@@ -38,10 +38,14 @@ public class DocumentAccessService {
     public DocumentAccess requireAccess(
             UUID documentId,
             UUID userId,
-            DocumentAction action
-    ) {
+            DocumentAction action) {
         Document document = documentRepository.findById(documentId)
                 .orElseThrow(DocumentAccessService::notFound);
+
+        // Trashed documents are not accessible through normal document APIs.
+        if (document.isDeleted()) {
+            throw notFound();
+        }
 
         DocumentRole role;
 
@@ -57,8 +61,7 @@ public class DocumentAccessService {
         if (!role.allows(action)) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
-                    "You do not have permission to do this"
-            );
+                    "You do not have permission to do this");
         }
 
         return new DocumentAccess(document, role);
@@ -67,7 +70,6 @@ public class DocumentAccessService {
     private static ApiException notFound() {
         return new ApiException(
                 HttpStatus.NOT_FOUND,
-                "Document not found"
-        );
+                "Document not found");
     }
 }

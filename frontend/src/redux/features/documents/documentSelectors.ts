@@ -59,3 +59,16 @@ export const selectRecentDocuments = (state: RootState) =>
 
 export const selectRecentDocumentsLoading = (state: RootState) =>
   state.documents.recentDocumentsLoading;
+
+export const selectTrashDocuments = (state: RootState) =>
+  state.documents.trashDocuments;
+
+export const selectTrashDocumentsLoading = (state: RootState) =>
+  state.documents.trashLoading;
+
+export const selectDocumentRestoring = (state: RootState) =>
+  state.documents.restoring;
+
+export const selectDocumentPermanentlyDeleting = (state: RootState) =>
+  state.documents.permanentlyDeleting;
+

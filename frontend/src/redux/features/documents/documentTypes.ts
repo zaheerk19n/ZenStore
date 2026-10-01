@@ -17,6 +17,10 @@ export interface Document {
   myAccess: DocumentRole;
   createdAt: string;
   updatedAt: string;
+
+  deleted: boolean;
+  deletedAt: string | null;
+  deletedBy: string | null;
 }
 
 export interface UploadDocumentRequest {
@@ -58,6 +62,11 @@ export interface DocumentState {
 
   categories: CategoryCount[];
   categoriesLoading: boolean;
+
+  trashDocuments: Document[];
+  trashLoading: boolean;
+  restoring: boolean;
+  permanentlyDeleting: boolean;
 
   search: DocumentSearchState;
 

@@ -197,12 +197,73 @@ public class DocumentController {
                 .body(documentService.reprocess(id, user.id()));
     }
 
+    /**
+     * Moves a document to Trash.
+     *
+     * The document is soft-deleted and its Cloudinary assets are preserved.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal AuthUser user,
             @PathVariable UUID id
     ) {
         documentService.delete(id, user.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    // -------------------------------------------------------------------------
+    // TRASH
+    // -------------------------------------------------------------------------
+
+    /**
+     * Lists documents currently in the caller's Trash.
+     *
+     * GET /api/documents/trash
+     */
+    @GetMapping("/trash")
+    public Object trash(
+            @AuthenticationPrincipal AuthUser user,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return documentService.trash(
+                user.id(),
+                page,
+                size
+        );
+    }
+
+    /**
+     * Restores a document from Trash.
+     *
+     * POST /api/documents/trash/{id}/restore
+     */
+    @PostMapping("/trash/{id}/restore")
+    public DocumentResponse restoreFromTrash(
+            @AuthenticationPrincipal AuthUser user,
+            @PathVariable UUID id
+    ) {
+        return documentService.restoreFromTrash(
+                id,
+                user.id()
+        );
+    }
+
+    /**
+     * Permanently deletes a document from Trash.
+     *
+     * DELETE /api/documents/trash/{id}
+     */
+    @DeleteMapping("/trash/{id}")
+    public ResponseEntity<Void> permanentlyDelete(
+            @AuthenticationPrincipal AuthUser user,
+            @PathVariable UUID id
+    ) {
+        documentService.permanentlyDelete(
+                id,
+                user.id()
+        );
+
         return ResponseEntity.noContent().build();
     }
 
@@ -228,7 +289,9 @@ public class DocumentController {
         );
     }
 
-    // ---------- version history ----------
+    // -------------------------------------------------------------------------
+    // VERSION HISTORY
+    // -------------------------------------------------------------------------
 
     /**
      * Lists document versions.
