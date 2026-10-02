@@ -4,10 +4,16 @@ import axios, {
 } from "axios";
 
 import { store } from "../redux/store";
+
 import {
   clearAuth,
   setCredentials,
 } from "../redux/features/auth/authSlice";
+
+import {
+  startLoading,
+  stopLoading,
+} from "../redux/features/loading/loadingSlice";
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -26,9 +32,22 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
 
+    const requestUrl = config.url ?? "";
+
+    // Refresh is a silent background request.
+    // All other API requests show the global loader.
+    if (!requestUrl.includes("/api/auth/refresh")) {
+      store.dispatch(startLoading());
+    }
+
     return config;
   },
-  (error) => Promise.reject(error)
+
+  (error) => {
+    store.dispatch(stopLoading());
+
+    return Promise.reject(error);
+  }
 );
 
 // ---------------------------------------------------------
@@ -42,7 +61,17 @@ let refreshPromise: Promise<string> | null = null;
 // ---------------------------------------------------------
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const requestUrl = response.config.url ?? "";
+
+    // Don't stop the loader for refresh because
+    // refresh itself never started the loader.
+    if (!requestUrl.includes("/api/auth/refresh")) {
+      store.dispatch(stopLoading());
+    }
+
+    return response;
+  },
 
   async (error: AxiosError) => {
     const originalRequest =
@@ -52,20 +81,33 @@ api.interceptors.response.use(
           })
         | undefined;
 
+    // -----------------------------------------------------
     // No request config or not a 401
+    // -----------------------------------------------------
+
     if (
       !originalRequest ||
       error.response?.status !== 401
     ) {
+      store.dispatch(stopLoading());
+
       return Promise.reject(error);
     }
 
+    // -----------------------------------------------------
     // Never retry the same request twice
+    // -----------------------------------------------------
+
     if (originalRequest._retry) {
+      store.dispatch(stopLoading());
+
       return Promise.reject(error);
     }
 
+    // -----------------------------------------------------
     // Don't refresh authentication endpoints
+    // -----------------------------------------------------
+
     const requestUrl = originalRequest.url ?? "";
 
     if (
@@ -74,6 +116,8 @@ api.interceptors.response.use(
       requestUrl.includes("/api/auth/refresh") ||
       requestUrl.includes("/api/auth/logout")
     ) {
+      store.dispatch(stopLoading());
+
       return Promise.reject(error);
     }
 
@@ -118,11 +162,14 @@ api.interceptors.response.use(
 
       return api(originalRequest);
     } catch (refreshError) {
+      // ---------------------------------------------------
       // Refresh token is invalid/expired
+      // ---------------------------------------------------
+
       store.dispatch(clearAuth());
+      store.dispatch(stopLoading());
 
       return Promise.reject(refreshError);
     }
   }
 );
-

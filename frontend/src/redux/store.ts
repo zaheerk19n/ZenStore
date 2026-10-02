@@ -7,6 +7,7 @@ import documentReducer from "./features/documents/documentSlice";
 import documentVersionReducer from "./features/documentVersions/documentVersionSlice";
 import documentSharingReducer from "./features/documentSharing/documentSharingSlice";
 import toastReducer from "./features/toast/toastSlice";
+import loadingReducer from "./features/loading/loadingSlice";
 
 export const store = configureStore({
   reducer: {
@@ -17,6 +18,7 @@ export const store = configureStore({
     documentSharing: documentSharingReducer,
     toast: toastReducer,
     notifications: notificationReducer,
+    loading: loadingReducer,
   },
 });
 
