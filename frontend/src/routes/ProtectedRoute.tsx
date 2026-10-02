@@ -1,9 +1,13 @@
 import { Navigate, Outlet } from "react-router-dom";
+
 import { useAppSelector } from "../redux/hooks";
+
 import {
   selectAuthInitialized,
   selectIsAuthenticated,
 } from "../redux/features/auth/authSelectors";
+
+import ZenStoreLoader from "../components/common/ZenStoreLoader";
 
 const ProtectedRoute = () => {
   const isAuthenticated = useAppSelector(
@@ -15,7 +19,7 @@ const ProtectedRoute = () => {
   );
 
   if (!isInitialized) {
-    return <div>Loading...</div>;
+    return <ZenStoreLoader />;
   }
 
   if (!isAuthenticated) {

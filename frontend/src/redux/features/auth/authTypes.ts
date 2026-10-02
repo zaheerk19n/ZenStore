@@ -28,7 +28,12 @@ export interface AuthState {
   accessToken: string | null;
   user: User | null;
   isAuthenticated: boolean;
+
+  // Login / Register / Logout loading state
   isLoading: boolean;
+
+  // Initial authentication/session check
   isInitialized: boolean;
+
   error: string | null;
 }

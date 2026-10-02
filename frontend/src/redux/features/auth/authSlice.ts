@@ -32,9 +32,7 @@ const initialState: AuthState = {
 // ERROR MESSAGE
 // ---------------------------------------------------------
 
-const getErrorMessage = (
-  error: unknown
-): string => {
+const getErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data;
 
@@ -156,13 +154,9 @@ const authSlice = createSlice({
       state,
       action: PayloadAction<AuthResponse>
     ) => {
-      state.accessToken =
-        action.payload.accessToken;
-
+      state.accessToken = action.payload.accessToken;
       state.user = action.payload.user;
-
       state.isAuthenticated = true;
-
       state.error = null;
     },
 
@@ -196,34 +190,27 @@ const authSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(
-        login.fulfilled,
-        (state, action) => {
-          state.isLoading = false;
+      .addCase(login.fulfilled, (state, action) => {
+        state.isLoading = false;
 
-          state.accessToken =
-            action.payload.accessToken;
+        state.accessToken =
+          action.payload.accessToken;
 
-          state.user = action.payload.user;
+        state.user = action.payload.user;
 
-          state.isAuthenticated = true;
+        state.isAuthenticated = true;
 
-          state.error = null;
-        }
-      )
+        state.error = null;
+      })
 
-      .addCase(
-        login.rejected,
-        (state, action) => {
-          state.isLoading = false;
+      .addCase(login.rejected, (state, action) => {
+        state.isLoading = false;
+        state.isAuthenticated = false;
 
-          state.isAuthenticated = false;
-
-          state.error =
-            action.payload ??
-            "Invalid email or password.";
-        }
-      );
+        state.error =
+          action.payload ??
+          "Invalid email or password.";
+      });
 
     // -------------------------------------------------------
     // REGISTER
@@ -235,51 +222,43 @@ const authSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(
-        register.fulfilled,
-        (state, action) => {
-          state.isLoading = false;
+      .addCase(register.fulfilled, (state, action) => {
+        state.isLoading = false;
 
-          state.accessToken =
-            action.payload.accessToken;
+        state.accessToken =
+          action.payload.accessToken;
 
-          state.user = action.payload.user;
+        state.user = action.payload.user;
 
-          state.isAuthenticated = true;
+        state.isAuthenticated = true;
 
-          state.error = null;
-        }
-      )
+        state.error = null;
+      })
 
-      .addCase(
-        register.rejected,
-        (state, action) => {
-          state.isLoading = false;
+      .addCase(register.rejected, (state, action) => {
+        state.isLoading = false;
+        state.isAuthenticated = false;
 
-          state.isAuthenticated = false;
-
-          state.error =
-            action.payload ??
-            "Unable to create your account.";
-        }
-      );
+        state.error =
+          action.payload ??
+          "Unable to create your account.";
+      });
 
     // -------------------------------------------------------
-    // INITIALIZE
+    // INITIALIZE AUTH
     // -------------------------------------------------------
 
     builder
-      .addCase(
-        initializeAuth.pending,
-        (state) => {
-          state.isLoading = true;
-        }
-      )
+      .addCase(initializeAuth.pending, (state) => {
+        // IMPORTANT:
+        // Do NOT set isLoading here.
+        // This is a silent session check.
+        state.isInitialized = false;
+      })
 
       .addCase(
         initializeAuth.fulfilled,
         (state, action) => {
-          state.isLoading = false;
           state.isInitialized = true;
 
           if (action.payload) {
@@ -300,7 +279,6 @@ const authSlice = createSlice({
       .addCase(
         initializeAuth.rejected,
         (state) => {
-          state.isLoading = false;
           state.isInitialized = true;
 
           state.accessToken = null;
