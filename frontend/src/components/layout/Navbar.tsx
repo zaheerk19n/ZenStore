@@ -65,7 +65,8 @@ export default function Navbar({
   const notifications = useAppSelector(selectNotifications);
   const notificationsCount = useAppSelector(selectUnreadNotificationCount);
 
-  const previousNotificationsCount = useRef(notificationsCount);
+  const previousNotificationIds = useRef<Set<string> | null>(null);
+  const notificationSoundRef = useRef<HTMLAudioElement | null>(null);
 
   const notificationRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -84,22 +85,88 @@ export default function Navbar({
       window.clearInterval(interval);
     };
   }, [dispatch]);
-  
-  useEffect(() => {
-  const previousCount = previousNotificationsCount.current;
 
-  if (notificationsCount > previousCount) {
+  // Initialize and unlock notification sound
+  useEffect(() => {
     const audio = new Audio("/notification.mp3");
 
+    audio.preload = "auto";
     audio.volume = 0.5;
 
-    audio.play().catch(() => {
-      // Browser may block audio until the user interacts with the page.
-    });
-  }
+    notificationSoundRef.current = audio;
 
-  previousNotificationsCount.current = notificationsCount;
-}, [notificationsCount]);
+    const unlockAudio = () => {
+      audio
+        .play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+
+          console.log("🔓 Notification audio unlocked");
+
+          window.removeEventListener("click", unlockAudio);
+          window.removeEventListener("keydown", unlockAudio);
+        })
+        .catch(() => {
+          // Browser has not allowed audio yet.
+        });
+    };
+
+    window.addEventListener("click", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+
+    return () => {
+      audio.pause();
+      notificationSoundRef.current = null;
+
+      window.removeEventListener("click", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
+
+  // Detect newly received notifications
+  useEffect(() => {
+    const currentIds = new Set(
+      notifications.map((notification) => notification.id),
+    );
+
+    // First API response: establish baseline.
+    if (previousNotificationIds.current === null) {
+      previousNotificationIds.current = currentIds;
+      return;
+    }
+
+    const previousIds = previousNotificationIds.current;
+
+    const hasNewNotification = notifications.some(
+      (notification) => !previousIds.has(notification.id),
+    );
+
+    if (hasNewNotification) {
+      console.log("🔔 New notification received");
+
+      const audio = notificationSoundRef.current;
+
+      if (!audio) {
+        console.error("🔇 Notification audio is not initialized");
+        previousNotificationIds.current = currentIds;
+        return;
+      }
+
+      audio.currentTime = 0;
+
+      audio
+        .play()
+        .then(() => {
+          console.log("🔊 Notification sound played");
+        })
+        .catch((error) => {
+          console.error("🔇 Notification sound blocked:", error);
+        });
+    }
+
+    previousNotificationIds.current = currentIds;
+  }, [notifications]);
 
   // Keep local search synchronized with parent
   useEffect(() => {
