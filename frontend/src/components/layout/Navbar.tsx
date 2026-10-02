@@ -62,9 +62,10 @@ export default function Navbar({
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-
   const notifications = useAppSelector(selectNotifications);
   const notificationsCount = useAppSelector(selectUnreadNotificationCount);
+
+  const previousNotificationsCount = useRef(notificationsCount);
 
   const notificationRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -83,6 +84,22 @@ export default function Navbar({
       window.clearInterval(interval);
     };
   }, [dispatch]);
+  
+  useEffect(() => {
+  const previousCount = previousNotificationsCount.current;
+
+  if (notificationsCount > previousCount) {
+    const audio = new Audio("/notification.mp3");
+
+    audio.volume = 0.5;
+
+    audio.play().catch(() => {
+      // Browser may block audio until the user interacts with the page.
+    });
+  }
+
+  previousNotificationsCount.current = notificationsCount;
+}, [notificationsCount]);
 
   // Keep local search synchronized with parent
   useEffect(() => {
