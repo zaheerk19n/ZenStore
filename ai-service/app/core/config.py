@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
 
-    ai_service_api_key: str = "dev-only-change-me"
+    ai_service_api_key: str = ""
 
     max_file_size_mb: int = 10
 

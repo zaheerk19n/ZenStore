@@ -21,7 +21,7 @@ class KeywordExtractor:
 
         vectorizer = TfidfVectorizer(
             stop_words=self.STOP_WORDS,
-            ngram_range=(1, 2),
+            ngram_range=(1, 1),
             max_features=100,
             token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9_-]+\b",
         )

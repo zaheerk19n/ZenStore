@@ -1,0 +1,8 @@
+﻿Invoice
+Invoice Number: INV-1001
+Bill To: ZenStore Customer
+Quantity: 2
+Subtotal: 1000
+Tax: 180
+Total Amount: 1180
+Due Date: 2026-10-10
