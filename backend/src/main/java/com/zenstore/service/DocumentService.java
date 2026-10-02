@@ -493,41 +493,66 @@ public class DocumentService {
     }
 
     // -------------------------------------------------------------------------
-    // REPROCESS
-    // -------------------------------------------------------------------------
+// REPROCESS
+// -------------------------------------------------------------------------
 
-    public DocumentResponse reprocess(UUID documentId, UUID userId) {
+public DocumentResponse reprocess(UUID documentId, UUID userId) {
 
-        if (!aiEnabled) {
-            throw new IllegalStateException("AI document processing is disabled");
-        }
-
-        var access = accessService.requireAccess(documentId, userId, DocumentAction.EDIT);
-
-        Document document = access.document();
-
-        if (document.getStatus() == DocumentStatus.PROCESSING) {
-
-            return mapper.toResponse(document, access.role());
-        }
-
-        int updated = documentRepository.markProcessing(documentId, DocumentStatus.PROCESSING);
-
-        if (updated == 0) {
-
-            Document latest = documentRepository.findById(documentId)
-                    .orElseThrow(() -> new IllegalStateException("Document not found"));
-
-            return mapper.toResponse(latest, access.role());
-        }
-
-        document.setStatus(DocumentStatus.PROCESSING);
-
-        triggerProcessing(document);
-
-        return mapper.toResponse(document, access.role());
+    if (!processing.isEnabled()) {
+        throw new IllegalStateException(
+                "AI document processing is disabled"
+        );
     }
 
+    var access = accessService.requireAccess(
+            documentId,
+            userId,
+            DocumentAction.EDIT
+    );
+
+    Document document = access.document();
+
+    if (document.getStatus() == DocumentStatus.PROCESSING) {
+        return mapper.toResponse(
+                document,
+                access.role()
+        );
+    }
+
+    int updated = documentRepository.markProcessing(
+            documentId,
+            DocumentStatus.PROCESSING
+    );
+
+    if (updated == 0) {
+
+        Document latest = documentRepository.findById(documentId)
+                .orElseThrow(() ->
+                        new IllegalStateException("Document not found"));
+
+        if (latest.getStatus() == DocumentStatus.PROCESSING) {
+            return mapper.toResponse(
+                    latest,
+                    access.role()
+            );
+        }
+
+        throw new IllegalStateException(
+                "Unable to start document reprocessing"
+        );
+    }
+
+    Document latest = documentRepository.findById(documentId)
+            .orElseThrow(() ->
+                    new IllegalStateException("Document not found"));
+
+    triggerProcessing(latest);
+
+    return mapper.toResponse(
+            latest,
+            access.role()
+    );
+}
     // -------------------------------------------------------------------------
     // TRASH
     // -------------------------------------------------------------------------
@@ -711,19 +736,25 @@ public class DocumentService {
 
     private void triggerProcessing(Document document) {
 
-        if (!aiEnabled) {
-            return;
-        }
-
-        try {
-
-            processing.processAsync(document.getId());
-
-        } catch (TaskRejectedException ex) {
-
-            processing.markFailed(document.getId(), document.getCloudinaryPublicId());
-        }
+    if (!processing.isEnabled()) {
+        return;
     }
+
+    try {
+        processing.processAsync(document.getId());
+    } catch (TaskRejectedException ex) {
+
+        processing.markFailed(
+                document.getId(),
+                document.getCloudinaryPublicId()
+        );
+
+        throw new IllegalStateException(
+                "AI processing task could not be started",
+                ex
+        );
+    }
+}
 
     // -------------------------------------------------------------------------
     // HELPERS
