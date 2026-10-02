@@ -8,13 +8,15 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 | Area | Status | Details |
 | :--- | :---: | :--- |
-| **Service Scaffolding & Config** | ❌ Pending | FastAPI application setup, Pydantic settings, logging, and environment configuration |
-| **API Key Security Middleware** | ❌ Pending | `X-API-Key` header verification middleware matching backend spring boot contract |
+| **Service Scaffolding & Config** | ✅ Done | FastAPI app initialized in `main.py`, Pydantic settings in `config.py`, structured logging in `logging.py` |
+| **API Key Security Middleware** | ✅ Done | `verify_api_key` dependency implemented in `security.py` — validates `X-API-Key` header, returns `401` on failure |
+| **Health Check Endpoint (`GET /health`)** | ✅ Done | `GET /health` returning `{status, service, version}` — no auth required |
+| **Analyze Endpoint (stub)** | 🔄 In Progress | Route registered at `POST /api/v1/analyze` with security dependency, but returns placeholder — no real logic yet |
 | **Document Text Extraction Pipeline** | ❌ Pending | PDF (`pypdf`/`pdfplumber`), DOCX (`python-docx`), and plain text stream extractors |
 | **Document Categorization Engine** | ❌ Pending | Rule-based & semantic classifier for document domains (Financial, Legal, Resume, Invoice, etc.) |
 | **Score-Based Keyword Generator** | ❌ Pending | NLP/TF-IDF keyword extraction producing up to 20 scored tags (0.00 - 1.00) |
-| **Analyze Endpoint (`POST /api/v1/analyze`)** | ❌ Pending | Multipart payload receiver returning JSON classification & keyword array |
-| **Automated Testing & Containerization** | ❌ Pending | Pytest suite, Dockerfile, and docker-compose service definition |
+| **Pydantic Schemas (`AnalysisResponse`)** | ❌ Pending | `KeywordScore` and `AnalysisResponse` models not yet created (`analysis.py` missing) |
+| **Automated Testing & Containerization** | ❌ Pending | `tests/` directory is empty — no Pytest suite, Dockerfile, or docker-compose yet |
 
 ---
 
@@ -22,7 +24,7 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 ```
 +-------------------------------------------------------------------------------+
-| PHASE 1: Service Scaffolding, FastAPI Setup & Security Middleware             | ❌ PENDING
+| PHASE 1: Service Scaffolding, FastAPI Setup & Security Middleware             | 🔄 IN PROGRESS
 +-------------------------------------------------------------------------------+
                                       |
                                       v
@@ -57,19 +59,21 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 > **Goal**: Establish a robust FastAPI application structure with environment variable management, CORS policies, structured logging, and API Key authentication.
 
-- [ ] **Task 1.1: Project Setup & Dependency Configuration**
-  - Create `requirements.txt` with dependencies (`fastapi`, `uvicorn`, `pydantic-settings`, `python-multipart`, `pypdf`, `python-docx`, `spacy`, `scikit-learn`, `pytest`).
-  - Implement `app/core/config.py` using Pydantic BaseSettings to parse environment variables (`PORT`, `HOST`, `AI_SERVICE_API_KEY`, `MAX_FILE_SIZE_MB`, `LOG_LEVEL`).
-  - Configure structured JSON/console logging in `app/core/logging.py`.
+- [x] **Task 1.1: Project Setup & Dependency Configuration** ✅
+  - `requirements.txt` exists with all required dependencies.
+  - `app/core/config.py` implemented using Pydantic `BaseSettings` — parses all env vars (`PORT`, `HOST`, `AI_SERVICE_API_KEY`, `MAX_FILE_SIZE_MB`, `LOG_LEVEL`, `SPACY_MODEL`).
+  - Structured logging configured in `app/core/logging.py`.
+  - FastAPI app initialized in `app/main.py` with router and config wired up.
 
-- [ ] **Task 1.2: API Key Security Middleware**
-  - Create header dependency `app/api/dependencies/security.py`.
-  - Validate presence and match of `X-API-Key` header against `AI_SERVICE_API_KEY`.
-  - Return `HTTP 401 Unauthorized` with clear JSON error payload on missing or invalid key.
+- [x] **Task 1.2: API Key Security Middleware** ✅
+  - `app/api/dependencies/security.py` created with `verify_api_key` async dependency.
+  - Validates `X-API-Key` header against `AI_SERVICE_API_KEY`; raises `HTTP 401` on mismatch/missing.
 
-- [ ] **Task 1.3: Health Check & Liveness Endpoint**
-  - Build `GET /health` endpoint returning `{"status": "ok", "service": "zenstore-ai-service", "version": "1.0.0"}`.
-  - Ensure endpoint responds instantly without requiring API Key authentication.
+- [x] **Task 1.3: Health Check & Liveness Endpoint** ✅
+  - `GET /health` implemented in `app/api/v1/health.py` returning `{status, service, version}`.
+  - `HealthResponse` Pydantic schema defined in `app/schemas/health.py`.
+  - Endpoint has no API key requirement.
+  - ⚠️ **Note**: `app/core/exceptions.py` exists but is empty — custom exception handlers not yet registered on the app.
 
 ---
 
@@ -180,7 +184,7 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 | Phase | Depends On | Unlocks | Status |
 | :--- | :--- | :--- | :---: |
-| **Phase 1: Service Scaffolding & Auth** | Pre-requisite | All subsequent phases | ❌ Pending |
+| **Phase 1: Service Scaffolding & Auth** | Pre-requisite | All subsequent phases | 🔄 In Progress |
 | **Phase 2: Text Extraction Pipeline** | Phase 1 | NLP analysis (Phase 3 & 4) | ❌ Pending |
 | **Phase 3: Categorization Engine** | Phase 2 | Full endpoint response (Phase 5) | ❌ Pending |
 | **Phase 4: Keyword Extraction Engine** | Phase 2 | Full endpoint response (Phase 5) | ❌ Pending |
