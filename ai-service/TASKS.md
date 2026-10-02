@@ -12,11 +12,11 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 | **API Key Security Middleware** | ✅ Done | `verify_api_key` dependency implemented in `security.py` — validates `X-API-Key` header, returns `401` on failure |
 | **Health Check Endpoint (`GET /health`)** | ✅ Done | `GET /health` returning `{status, service, version}` — no auth required |
 | **Analyze Endpoint (stub)** | 🔄 In Progress | Route registered at `POST /api/v1/analyze` with security dependency, but returns placeholder — no real logic yet |
-| **Document Text Extraction Pipeline** | ❌ Pending | PDF (`pypdf`/`pdfplumber`), DOCX (`python-docx`), and plain text stream extractors |
-| **Document Categorization Engine** | ❌ Pending | Rule-based & semantic classifier for document domains (Financial, Legal, Resume, Invoice, etc.) |
-| **Score-Based Keyword Generator** | ❌ Pending | NLP/TF-IDF keyword extraction producing up to 20 scored tags (0.00 - 1.00) |
+| **Document Text Extraction Pipeline** | ✅ Done | `BaseExtractor`, `ExtractorFactory`, `PDFExtractor` (pypdf), `DocxExtractor` (python-docx), and `TextExtractor` all implemented |
+| **Document Categorization Engine** | ❌ Pending | `app/nlp/` exists but `categorizer.py` not yet created |
+| **Score-Based Keyword Generator** | ❌ Pending | `app/nlp/` exists but `keyword_extractor.py` not yet created |
 | **Pydantic Schemas (`AnalysisResponse`)** | ❌ Pending | `KeywordScore` and `AnalysisResponse` models not yet created (`analysis.py` missing) |
-| **Automated Testing & Containerization** | ❌ Pending | `tests/` directory is empty — no Pytest suite, Dockerfile, or docker-compose yet |
+| **Automated Testing & Containerization** | 🔄 In Progress | `tests/test_extractors.py` written with 5 tests (PDF, DOCX, TXT) — `test_nlp.py`, `test_analyze.py`, Dockerfile, and docker-compose still pending |
 
 ---
 
@@ -24,12 +24,12 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 ```
 +-------------------------------------------------------------------------------+
-| PHASE 1: Service Scaffolding, FastAPI Setup & Security Middleware             | 🔄 IN PROGRESS
+| PHASE 1: Service Scaffolding, FastAPI Setup & Security Middleware             | ✅ DONE
 +-------------------------------------------------------------------------------+
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 2: Document Text Extraction Pipeline                                    | ❌ PENDING
+| PHASE 2: Document Text Extraction Pipeline                                    | ✅ DONE
 +-------------------------------------------------------------------------------+
                                       |
                                       v
@@ -49,7 +49,7 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
                                       |
                                       v
 +-------------------------------------------------------------------------------+
-| PHASE 6: Automated Testing, Containerization & Production Deployment         | ❌ PENDING
+| PHASE 6: Automated Testing, Containerization & Production Deployment         | 🔄 IN PROGRESS
 +-------------------------------------------------------------------------------+
 ```
 
@@ -81,20 +81,20 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 > **Goal**: Build modular extractors to parse raw binary document streams into clean, normalized text for AI analysis.
 
-- [ ] **Task 2.1: Abstract Extractor Base & Factory**
-  - Define `BaseExtractor` interface in `app/extractors/base.py` with `extract_text(content: bytes) -> str` signature.
-  - Build `ExtractorFactory` in `app/extractors/factory.py` to route incoming files based on `mimeType` and `fileName`.
+- [x] **Task 2.1: Abstract Extractor Base & Factory** ✅
+  - `BaseExtractor` ABC defined in `app/extractors/base.py` with `extract_text(content: bytes) -> str` abstract method.
+  - `ExtractorFactory` implemented in `app/extractors/factory.py` — routes by MIME type with filename extension fallback for PDF, DOCX, and all text/code formats.
 
-- [ ] **Task 2.2: PDF Text Extractor**
-  - Implement `PDFExtractor` in `app/extractors/pdf_extractor.py` using `pypdf` / `pdfplumber`.
-  - Handle multi-page extraction, encrypted PDF detection, and empty page skips.
+- [x] **Task 2.2: PDF Text Extractor** ✅
+  - `PDFExtractor` implemented in `app/extractors/pdf_extractor.py` using `pypdf`.
+  - Handles multi-page extraction, encrypted PDF detection (attempts blank password decrypt), and empty page skips.
 
-- [ ] **Task 2.3: Word DOCX Document Extractor**
-  - Implement `DocxExtractor` in `app/extractors/docx_extractor.py` using `python-docx`.
-  - Extract text from paragraphs, headings, and table cells while preserving section order.
+- [x] **Task 2.3: Word DOCX Document Extractor** ✅
+  - `DocxExtractor` implemented in `app/extractors/docx_extractor.py` using `python-docx`.
+  - Extracts paragraphs, headings, and table cells (pipe-delimited rows) in document order.
 
-- [ ] **Task 2.4: Plain Text & Code Extractor**
-  - Implement `TextExtractor` in `app/extractors/text_extractor.py` supporting UTF-8, ASCII, and ISO-8859-1 encodings for plain text, markdown, CSV, JSON, and source code files.
+- [x] **Task 2.4: Plain Text & Code Extractor** ✅
+  - `TextExtractor` implemented in `app/extractors/text_extractor.py` — tries UTF-8, ASCII, and ISO-8859-1 encodings in order; strips null bytes and whitespace.
 
 ---
 
@@ -167,9 +167,9 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 > **Goal**: Validate service functionality, achieve high test coverage, and enable containerized deployment.
 
-- [ ] **Task 6.1: Extractor & NLP Unit Tests**
-  - Write unit tests in `tests/test_extractors.py` testing PDF, DOCX, and TXT parsing with sample test files.
-  - Write unit tests in `tests/test_nlp.py` verifying categorization precision and keyword score normalization.
+- [x] **Task 6.1a: Extractor Unit Tests** ✅ *(partial)*
+  - `tests/test_extractors.py` written with 5 tests covering UTF-8 text, empty content error, PDF parsing, DOCX paragraph parsing, and DOCX table cell parsing.
+  - ⚠️ `tests/test_nlp.py` not yet written — depends on Phase 3 & 4 completion.
 
 - [ ] **Task 6.2: End-to-End API Integration Tests**
   - Write integration tests in `tests/test_analyze.py` using `httpx.AsyncClient` to test `POST /api/v1/analyze` and `GET /health`.
@@ -184,9 +184,9 @@ This document details the phase-by-phase development roadmap for the **ZenStore 
 
 | Phase | Depends On | Unlocks | Status |
 | :--- | :--- | :--- | :---: |
-| **Phase 1: Service Scaffolding & Auth** | Pre-requisite | All subsequent phases | 🔄 In Progress |
-| **Phase 2: Text Extraction Pipeline** | Phase 1 | NLP analysis (Phase 3 & 4) | ❌ Pending |
+| **Phase 1: Service Scaffolding & Auth** | Pre-requisite | All subsequent phases | ✅ Done |
+| **Phase 2: Text Extraction Pipeline** | Phase 1 | NLP analysis (Phase 3 & 4) | ✅ Done |
 | **Phase 3: Categorization Engine** | Phase 2 | Full endpoint response (Phase 5) | ❌ Pending |
 | **Phase 4: Keyword Extraction Engine** | Phase 2 | Full endpoint response (Phase 5) | ❌ Pending |
 | **Phase 5: Analysis API Endpoint** | Phase 1, 2, 3, 4 | Backend integration & testing | ❌ Pending |
-| **Phase 6: Testing & Containerization** | Phase 5 | Production readiness | ❌ Pending |
+| **Phase 6: Testing & Containerization** | Phase 5 | Production readiness | 🔄 In Progress |
