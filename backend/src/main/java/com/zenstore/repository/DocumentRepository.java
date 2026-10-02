@@ -40,9 +40,13 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             DocumentStatus status
     );
 
-    List<Document> findByOwnerId(UUID ownerId);
+    List<Document> findByOwnerId(
+            UUID ownerId
+    );
 
-    long countByOwnerId(UUID ownerId);
+    long countByOwnerId(
+            UUID ownerId
+    );
 
     @Query("""
             select coalesce(sum(d.sizeBytes), 0)
@@ -59,40 +63,29 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             """)
     long sumTotalSizeBytes();
 
-    boolean existsByFolderId(UUID folderId);
+    boolean existsByFolderId(
+            UUID folderId
+    );
 
 
     // -------------------------------------------------------------------------
     // TRASH
     // -------------------------------------------------------------------------
 
-    /**
-     * Lists active documents owned by the user.
-     */
     Page<Document> findByOwnerIdAndDeletedFalse(
             UUID ownerId,
             Pageable pageable
     );
 
-    /**
-     * Lists trashed documents owned by the user.
-     * Most recently deleted documents appear first.
-     */
     Page<Document> findByOwnerIdAndDeletedTrueOrderByDeletedAtDesc(
             UUID ownerId,
             Pageable pageable
     );
 
-    /**
-     * Counts active documents owned by the user.
-     */
     long countByOwnerIdAndDeletedFalse(
             UUID ownerId
     );
 
-    /**
-     * Calculates storage used by active documents only.
-     */
     @Query("""
             select coalesce(sum(d.sizeBytes), 0)
             from Document d
@@ -108,18 +101,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     // LIST / SEARCH
     // -------------------------------------------------------------------------
 
-    /**
-     * One query behind every listing and search.
-     *
-     * folderMode:
-     * 0 = any folder
-     * 1 = top level only
-     * 2 = the folder given in folderId
-     *
-     * A folder filter only matches the caller's own documents.
-     *
-     * Trashed documents are excluded.
-     */
     @Query("""
             select d from Document d
             where d.deleted = false
@@ -187,10 +168,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     // CATEGORY STATISTICS
     // -------------------------------------------------------------------------
 
-    /**
-     * Categories across everything the caller can see,
-     * excluding trashed documents.
-     */
     @Query("""
             select new com.zenstore.dto.CategoryCount(
                 d.category,
@@ -221,48 +198,8 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     // -------------------------------------------------------------------------
 
     /**
-     * Updates the AI analysis only if the document still points
-     * to the same Cloudinary asset that was analyzed.
-     */
-    @Modifying
-    @Transactional
-    @Query("""
-            update Document d
-            set d.status = :status,
-                d.category = :category
-            where d.id = :id
-              and d.cloudinaryPublicId = :publicId
-            """)
-    int updateAnalysis(
-            @Param("id") UUID id,
-            @Param("publicId") String publicId,
-            @Param("status") DocumentStatus status,
-            @Param("category") String category
-    );
-
-
-    /**
-     * Updates status only if the document still points
-     * to the analyzed Cloudinary asset.
-     */
-    @Modifying
-    @Transactional
-    @Query("""
-            update Document d
-            set d.status = :status
-            where d.id = :id
-              and d.cloudinaryPublicId = :publicId
-            """)
-    int updateStatus(
-            @Param("id") UUID id,
-            @Param("publicId") String publicId,
-            @Param("status") DocumentStatus status
-    );
-
-
-    /**
-     * Atomically moves a document into PROCESSING only if
-     * it is not already PROCESSING.
+     * Moves a document into PROCESSING only if it is not already
+     * being processed.
      */
     @Modifying
     @Transactional
@@ -275,23 +212,5 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     int markProcessing(
             @Param("id") UUID id,
             @Param("processing") DocumentStatus processing
-    );
-
-
-    /**
-     * Releases documents that were left in PROCESSING
-     * after an application restart while AI processing
-     * is disabled.
-     */
-    @Modifying
-    @Transactional
-    @Query("""
-            update Document d
-            set d.status = :ready
-            where d.status = :processing
-            """)
-    int releaseProcessingDocuments(
-            @Param("processing") DocumentStatus processing,
-            @Param("ready") DocumentStatus ready
     );
 }

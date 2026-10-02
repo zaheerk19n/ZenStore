@@ -12,6 +12,8 @@ import com.zenstore.storage.CloudinaryStorageService;
 import com.zenstore.storage.CloudinaryStorageService.OpenedAsset;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -61,6 +63,52 @@ public class DocumentProcessingService {
     }
 
     /**
+     * Recover documents that were still PROCESSING when the application
+     * was stopped or restarted.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void recoverInterruptedDocuments() {
+
+        List<Document> processingDocuments =
+                documentRepository.findByStatus(DocumentStatus.PROCESSING);
+
+        if (processingDocuments.isEmpty()) {
+            log.info("No interrupted AI processing jobs found.");
+            return;
+        }
+
+        log.info(
+                "Found {} documents requiring AI processing recovery.",
+                processingDocuments.size()
+        );
+
+        for (Document doc : processingDocuments) {
+
+            if (aiClient.isEnabled()) {
+
+                log.info(
+                        "Recovering AI processing for document {}",
+                        doc.getId()
+                );
+
+                processAsync(doc.getId());
+
+            } else {
+
+                log.info(
+                        "AI service disabled. Marking document {} as FAILED.",
+                        doc.getId()
+                );
+
+                markFailed(
+                        doc.getId(),
+                        doc.getCloudinaryPublicId()
+                );
+            }
+        }
+    }
+
+    /**
      * Must be called from another bean so the @Async proxy applies.
      */
     @Async("aiExecutor")
@@ -69,13 +117,15 @@ public class DocumentProcessingService {
         Document doc =
                 documentRepository.findById(documentId).orElse(null);
 
-        if (doc == null || doc.getStatus() != DocumentStatus.PROCESSING) {
+        if (doc == null
+                || doc.getStatus() != DocumentStatus.PROCESSING) {
             return;
         }
 
         String publicId = doc.getCloudinaryPublicId();
 
         try {
+
             byte[] content = download(doc);
 
             AnalysisResult result =
@@ -93,12 +143,14 @@ public class DocumentProcessingService {
                     );
 
             if (applied) {
+
                 notificationService.create(
                         doc.getOwnerId(),
                         null,
                         NotificationType.AI_ANALYSIS_COMPLETED,
                         "AI Analysis Completed",
-                        doc.getName() + " has been analyzed successfully.",
+                        doc.getName()
+                                + " has been analyzed successfully.",
                         doc.getId()
                 );
             }
@@ -118,12 +170,15 @@ public class DocumentProcessingService {
                     );
 
             if (failed) {
+
                 notificationService.create(
                         doc.getOwnerId(),
                         null,
                         NotificationType.AI_ANALYSIS_FAILED,
                         "AI Analysis Failed",
-                        "AI processing failed for " + doc.getName() + ".",
+                        "AI processing failed for "
+                                + doc.getName()
+                                + ".",
                         doc.getId()
                 );
             }
@@ -131,13 +186,14 @@ public class DocumentProcessingService {
     }
 
     /**
-     * Marks a PROCESSING document as FAILED, unless its file
-     * has changed since.
+     * Marks a PROCESSING document as FAILED unless its file
+     * has changed since processing started.
      */
     public boolean markFailed(
             UUID documentId,
             String expectedPublicId
     ) {
+
         final boolean[] changed = {false};
 
         tx.executeWithoutResult(status ->
@@ -149,6 +205,7 @@ public class DocumentProcessingService {
                                     .equals(expectedPublicId)) {
 
                                 doc.setStatus(DocumentStatus.FAILED);
+
                                 documentRepository.save(doc);
 
                                 changed[0] = true;
@@ -183,6 +240,7 @@ public class DocumentProcessingService {
             String processedPublicId,
             AnalysisResult result
     ) {
+
         final boolean[] applied = {false};
 
         tx.executeWithoutResult(status -> {
@@ -259,7 +317,9 @@ public class DocumentProcessingService {
 
             if (text.isEmpty()
                     || text.length() > 100
-                    || !seen.add(text.toLowerCase(Locale.ROOT))) {
+                    || !seen.add(
+                    text.toLowerCase(Locale.ROOT)
+            )) {
                 continue;
             }
 
