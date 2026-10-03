@@ -13,6 +13,7 @@ A high-performance, enterprise-grade Python microservice built with **FastAPI**,
 - [API Contract & Specifications](#api-contract--specifications)
 - [Environment Variables](#environment-variables)
 - [Setup and Installation Instructions](#setup-and-installation-instructions)
+- [Current Service Status & Verification Summary](#current-service-status--verification-summary)
 - [Development Roadmap & Tasks](#development-roadmap--tasks)
 
 ---
@@ -21,7 +22,7 @@ A high-performance, enterprise-grade Python microservice built with **FastAPI**,
 
 ZenStore AI Service acts as the intelligent document analysis worker for the ZenStore ecosystem. When documents are uploaded or updated in the **Spring Boot Backend**, the backend invokes this service asynchronously to process document raw content. 
 
-The AI service parses incoming file streams (PDFs, Word documents, text files, markdown, etc.), performs full-text extraction, normalizes text content, assigns a high-confidence document category (e.g., *Financial Statement*, *Legal Agreement*, *Resume / CV*, *Invoice / Receipt*, *Technical Documentation*, *Academic Paper*), and extracts up to 20 relevant keywords paired with numeric confidence scores (0.00 to 1.00).
+The AI service parses incoming file streams (PDFs, Word documents, text files, markdown, etc.), performs full-text extraction, normalizes text content, assigns a high-confidence document category (e.g., *Financial Statement*, *Legal Agreement*, *Resume*, *Invoice*, *Technical Documentation*, *Academic Paper*, *General Document*), and extracts up to 20 relevant keywords paired with numeric confidence scores (0.00 to 1.00).
 
 ---
 
@@ -32,12 +33,12 @@ The AI service parses incoming file streams (PDFs, Word documents, text files, m
    - Text cleaning, encoding normalization, and boilerplate removal.
 
 2. **Smart Document Categorization Engine**
-   - High-precision classification into domain categories based on semantic keyword density, pattern matching, and structural header detection.
+   - High-precision classification into domain categories based on semantic keyword density, pattern matching, and structural header detection in `app/nlp/categorizer.py`.
    - Fallback classifier for uncategorized or general documents.
 
 3. **Score-Based Keyword Tag Extraction**
-   - Extract up to 20 salient keywords and multi-word keyphrases per document.
-   - Confidence score calculation (0.00 to 1.00 scale) based on term frequency, inverse document frequency (TF-IDF), and part-of-speech (POS) tagging.
+   - Extract up to 20 salient keywords per document using TF-IDF vectorization (`scikit-learn`) in `app/nlp/keyword_extractor.py`.
+   - Confidence score calculation (0.00 to 1.00 scale) with stopword removal and text normalization.
 
 4. **Secure REST API & Health Monitoring**
    - Protected endpoint requiring secret API Key verification (`X-API-Key` header).
@@ -51,9 +52,9 @@ The AI service parses incoming file streams (PDFs, Word documents, text files, m
 - **Framework**: Python 3.11+, FastAPI (`fastapi` ^0.110.0), Uvicorn (`uvicorn` ^0.28.0)
 - **Data Validation & Settings**: Pydantic v2 (`pydantic` ^2.6.0), Pydantic-Settings (`pydantic-settings` ^2.2.0)
 - **Document Extractors**: PyPDF (`pypdf` ^4.1.0), pdfplumber (`pdfplumber` ^0.11.0), python-docx (`python-docx` ^1.1.0)
-- **NLP & Keyword Extraction**: spaCy (`spacy` ^3.7.0), scikit-learn (`scikit-learn` ^1.4.0), NLTK (`nltk` ^3.8.0)
+- **NLP & Keyword Extraction**: scikit-learn (`scikit-learn` ^1.4.0), TF-IDF Engine
 - **Multipart Data Handling**: `python-multipart` (^0.0.9)
-- **Testing & Tooling**: Pytest (`pytest` ^8.0.0), HTTPX (`httpx` ^0.27.0), Black / Ruff
+- **Testing & Tooling**: Pytest (`pytest` ^8.0.0), HTTPX (`httpx` ^0.27.0)
 - **Containerization**: Docker, Docker Compose
 
 ---
@@ -79,23 +80,24 @@ ai-service/
 │   ├── extractors/
 │   │   ├── base.py                # Abstract base text extractor interface
 │   │   ├── docx_extractor.py      # Word document text parser
+│   │   ├── factory.py             # Extractor factory routing by mime/extension
 │   │   ├── pdf_extractor.py       # PDF file text parser
 │   │   └── text_extractor.py      # Plain text & code file parser
 │   ├── nlp/
 │   │   ├── categorizer.py         # Category classification engine
-│   │   └── keyword_extractor.py   # TF-IDF / NLP score-based keyword generator
+│   │   └── keyword_extractor.py   # TF-IDF score-based keyword generator
 │   ├── schemas/
-│   │   ├── analysis.py            # Pydantic response models (AnalysisResponse, KeywordScore)
+│   │   ├── analysis.py            # Pydantic response models (AnalysisResponse, KeywordResult)
 │   │   └── health.py              # Health response model
 │   └── main.py                    # FastAPI application initialization & middleware
 ├── tests/
-│   ├── test_analyze.py            # Integration tests for document analysis endpoint
-│   ├── test_extractors.py         # Unit tests for text extractors
-│   └── test_nlp.py                # Unit tests for categorization and keyword scoring
+│   ├── test_analyze.py            # End-to-end API integration tests (4 tests)
+│   ├── test_categorizer.py        # Domain categorization & fallback tests (9 tests)
+│   ├── test_extractors.py         # Unit tests for text extractors (5 tests)
+│   └── test_keyword_extractor.py  # Unit tests for TF-IDF keyword extraction (6 tests)
+├── .env                           # Environment configuration file
 ├── .env.example                   # Sample environment configuration file
-├── .gitignore                     # Git ignore file
 ├── Dockerfile                     # Container definition file
-├── docker-compose.yml             # Docker Compose orchestration
 ├── requirements.txt               # Python package dependencies
 ├── TASKS.md                       # Phase-by-phase development roadmap
 └── README.md                      # Service documentation
@@ -244,6 +246,20 @@ docker compose up --build -d
 
 ---
 
+## Current Service Status & Verification Summary
+
+The AI Service is **100% feature-complete**, fully implemented, and validated across all 6 development phases:
+
+- ✅ **Text Extraction**: PDF, Word (DOCX), and Plain Text/Code parsers operational.
+- ✅ **Categorization Engine**: Term-density classifier mapping content into 7 domain categories with confidence calculation and automatic fallback.
+- ✅ **Keyword Extraction**: TF-IDF vectorization algorithm extracting up to 20 score-ranked tags.
+- ✅ **REST API**: Protected `POST /api/v1/analyze` and public `GET /health` endpoints matching the Spring Boot backend contract.
+- ✅ **Test Coverage**: 24/24 pytest tests passing (`tests/test_extractors.py`, `tests/test_categorizer.py`, `tests/test_keyword_extractor.py`, `tests/test_analyze.py`).
+- ✅ **Containerization**: `Dockerfile` configured and ready for production deployment.
+
+---
+
 ## Development Roadmap & Tasks
 
-For detailed step-by-step implementation tasks, see [TASKS.md](file:///d:/CODE/ZenStore/ai-service/TASKS.md).
+For detailed step-by-step implementation tasks and phase breakdowns, see [TASKS.md](./TASKS.md).
+

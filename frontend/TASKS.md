@@ -221,9 +221,9 @@ This document outlines the current state of the ZenStore Frontend application an
   - Navbar displays unread notification count badge and notification dropdown.
   - Supports `PATCH /api/notifications/{id}/read` and `POST /api/notifications/read-all`.
 
-- [ ] **Task 7.4: Skeleton Loaders & Loading States**
-  - Add skeleton loaders for document grid cards and folder list during API fetch states.
-  - Ensure all async operations have consistent loading spinners or placeholders.
+- [x] **Task 7.4: Skeleton Loaders & Loading States** ✅
+  - Implemented `renderLoadingSkeletons` in `Dashboard.tsx` for animated card grid and list row loading states during document/folder API fetches.
+  - Spinner placeholders added across modal actions and sidebar folder tree loading operations.
 
 - [ ] **Task 7.5: React Error Boundaries**
   - Implement React Error Boundaries around Dashboard, Sidebar, and modal sections to prevent unexpected full-page crashes.
