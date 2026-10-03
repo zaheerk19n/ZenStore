@@ -11,7 +11,7 @@ interface ZenStoreLoaderProps {
 
 export const ZenStoreLoader: React.FC<ZenStoreLoaderProps> = ({
   size = 180,
-  centerImage = '/zenstore-logo-removebg-preview.png',
+  centerImage = '/zenstore-logo-removebg.png',
   fullScreen = true,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
@@ -86,9 +86,8 @@ export const ZenStoreLoader: React.FC<ZenStoreLoaderProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center bg-slate-50/90 backdrop-blur-md transition-all duration-300 ${
-        fullScreen ? 'fixed inset-0 z-50 min-h-screen w-screen' : 'w-full py-12'
-      }`}
+      className={`flex flex-col items-center justify-center bg-slate-50/90 backdrop-blur-md transition-all duration-300 ${fullScreen ? 'fixed inset-0 z-50 min-h-screen w-screen' : 'w-full py-12'
+        }`}
     >
       {/* Ambient Background Glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center">
@@ -161,9 +160,8 @@ export const ZenStoreLoader: React.FC<ZenStoreLoaderProps> = ({
               cy={stoppedPos.cy}
               r="3.8"
               fill="#042f2e"
-              className={`drop-shadow-[0_0_6px_rgba(4,47,46,0.9)] transition-all duration-300 ${
-                isConsumed ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
-              }`}
+              className={`drop-shadow-[0_0_6px_rgba(4,47,46,0.9)] transition-all duration-300 ${isConsumed ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
+                }`}
             />
           )}
         </svg>

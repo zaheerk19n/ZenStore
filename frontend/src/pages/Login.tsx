@@ -285,13 +285,12 @@ export default function Login() {
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 animate-bounce transition-all duration-300">
           <div
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium ${
-              toastMessage.type === "error"
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium ${toastMessage.type === "error"
                 ? "bg-rose-50 border-rose-200 text-rose-800"
                 : toastMessage.type === "info"
                   ? "bg-cyan-50 border-cyan-200 text-cyan-900"
                   : "bg-emerald-50 border-emerald-200 text-emerald-900"
-            }`}
+              }`}
           >
             {toastMessage.type === "error" ? (
               <X className="w-5 h-5 text-rose-600" />
@@ -311,7 +310,7 @@ export default function Login() {
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 p-1 rounded-xl bg-[#f9fdfd] flex items-center justify-center text-white shadow-md shadow-[#008080]/20 overflow-hidden">
             <img
-              src="zenstore-logo-removebg-preview.png"
+              src="zenstore-logo-removebg.png"
               alt="Zen Store Logo"
             />
           </div>
@@ -427,22 +426,20 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setAuthMode("login")}
-                    className={`py-2 rounded-lg transition-all duration-200 ${
-                      authMode === "login"
+                    className={`py-2 rounded-lg transition-all duration-200 ${authMode === "login"
                         ? "bg-white text-[#008080] shadow-sm font-semibold"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Sign In
                   </button>
                   <button
                     type="button"
                     onClick={() => setAuthMode("register")}
-                    className={`py-2 rounded-lg transition-all duration-200 ${
-                      authMode === "register"
+                    className={`py-2 rounded-lg transition-all duration-200 ${authMode === "register"
                         ? "bg-white text-[#008080] shadow-sm font-semibold"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Register
                   </button>
@@ -674,12 +671,11 @@ export default function Login() {
                             setRegConfirmPassword(e.target.value)
                           }
                           placeholder="Repeat password"
-                          className={`w-full pl-10 pr-10 py-2 bg-white border rounded-xl text-sm focus:outline-none focus:ring-2 transition-all disabled:opacity-60 ${
-                            regConfirmPassword &&
-                            regConfirmPassword !== regPassword
+                          className={`w-full pl-10 pr-10 py-2 bg-white border rounded-xl text-sm focus:outline-none focus:ring-2 transition-all disabled:opacity-60 ${regConfirmPassword &&
+                              regConfirmPassword !== regPassword
                               ? "border-rose-300 focus:ring-rose-200 focus:border-rose-500"
                               : "border-[#E2E8F0] focus:ring-[#008080]/30 focus:border-[#008080]"
-                          }`}
+                            }`}
                         />
                         {regConfirmPassword && (
                           <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center">
@@ -841,19 +837,17 @@ export default function Login() {
                         <div
                           key={item.id}
                           onClick={() => setActiveFeature(idx)}
-                          className={`p-4 rounded-2xl transition-all cursor-pointer border ${
-                            isActive
+                          className={`p-4 rounded-2xl transition-all cursor-pointer border ${isActive
                               ? "bg-white/15 backdrop-blur-md border-white/30 shadow-lg"
                               : "bg-white/5 border-white/10 hover:bg-white/10"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-start gap-3.5">
                             <div
-                              className={`p-2.5 rounded-xl ${
-                                isActive
+                              className={`p-2.5 rounded-xl ${isActive
                                   ? "bg-white text-[#008080]"
                                   : "bg-white/10 text-white"
-                              }`}
+                                }`}
                             >
                               <IconComponent className="w-5 h-5" />
                             </div>

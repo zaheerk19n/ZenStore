@@ -273,7 +273,7 @@ export default function Navbar({
           {/* BRAND */}
           <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl p-1 text-white shadow-md shadow-[#008080]/20">
-              <img src="/zenstore-logo-removebg-preview.png" alt="Zen Store" />
+              <img src="/zenstore-logo-removebg.png" alt="Zen Store" />
             </div>
 
             <div className="hidden leading-none sm:block">
@@ -409,11 +409,10 @@ export default function Navbar({
                           onClick={() =>
                             handleNotificationClick(notification.id)
                           }
-                          className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors ${
-                            notification.isRead
+                          className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors ${notification.isRead
                               ? "bg-white hover:bg-slate-50"
                               : "bg-teal-50/40 hover:bg-teal-50"
-                          }`}
+                            }`}
                         >
                           {!notification.isRead && (
                             <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-teal-600" />
@@ -490,9 +489,8 @@ export default function Navbar({
                 </div>
 
                 <ChevronDown
-                  className={`hidden h-3.5 w-3.5 text-slate-400 transition-transform lg:block ${
-                    isProfileMenuOpen ? "rotate-180" : ""
-                  }`}
+                  className={`hidden h-3.5 w-3.5 text-slate-400 transition-transform lg:block ${isProfileMenuOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
