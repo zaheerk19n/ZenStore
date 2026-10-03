@@ -2,7 +2,6 @@ import { useSelector } from "react-redux";
 
 import type { RootState } from "./redux/store";
 import ZenStoreLoader from "./components/common/ZenStoreLoader";
-import ServicesKeepAlive from "./components/system/ServicesKeepAlive";
 
 function App() {
   const loadingCount = useSelector(
@@ -13,8 +12,6 @@ function App() {
 
   return (
     <>
-      <ServicesKeepAlive />
-
       {isLoading && <ZenStoreLoader />}
 
       ZenStore

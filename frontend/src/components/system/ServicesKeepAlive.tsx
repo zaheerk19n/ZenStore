@@ -1,44 +1,49 @@
 import { useEffect } from "react";
 
-const urls = [
+const SERVICE_URLS = [
   "https://zenstore-backend-bqd3.onrender.com/health",
   "https://zenstore-ai-service.onrender.com/health",
 ];
 
-const INTERVAL = 5 * 60 * 1000; // 5 minutes
+const KEEP_ALIVE_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 function ServicesKeepAlive() {
   useEffect(() => {
+    console.log("🔥 ServicesKeepAlive MOUNTED");
+
     const pingServices = () => {
-      urls.forEach((url) => {
+      console.log("🚀 Pinging ZenStore services...");
+
+      SERVICE_URLS.forEach((url) => {
         fetch(url, {
           method: "GET",
           mode: "no-cors",
           cache: "no-store",
         })
           .then(() => {
-            console.log(`🚀 Wake request sent: ${url}`);
+            console.log(`✅ Wake request sent: ${url}`);
           })
           .catch((error) => {
-            console.error(`❌ Wake request failed: ${url}`, error);
+            console.error(
+              `❌ Wake request failed: ${url}`,
+              error
+            );
           });
       });
     };
 
-    console.log("🚀 Starting ZenStore wake service...");
-
-    // Wake immediately
+    // Wake services immediately
     pingServices();
 
-    // Wake every 5 minutes
+    // Keep services active every 5 minutes
     const intervalId = window.setInterval(
       pingServices,
-      INTERVAL
+      KEEP_ALIVE_INTERVAL
     );
 
     return () => {
       window.clearInterval(intervalId);
-      console.log("🛑 ZenStore wake service stopped.");
+      console.log("🛑 ServicesKeepAlive UNMOUNTED");
     };
   }, []);
 
